@@ -17,6 +17,7 @@ import (
 // Field names match web/lib/types.ts -> ProcessEntry exactly.
 type Entry struct {
 	PID     int32   `json:"pid"`
+	PPID    int32   `json:"ppid"`
 	Name    string  `json:"name"`
 	CPU     float64 `json:"cpu"`
 	Memory  float64 `json:"memory"`
@@ -59,6 +60,12 @@ func List() ([]Entry, error) {
 			memPct = 0
 		}
 
+		// parent PID — used by the frontend to build the process tree
+		ppid, err := p.Ppid()
+		if err != nil {
+			ppid = 0
+		}
+
 		// Uids() returns [real, effective, saved, filesystem].
 		// Check index 0 (real UID) - the actual owner of the process
 		uids, err := p.Uids()
@@ -73,6 +80,7 @@ func List() ([]Entry, error) {
 
 		entries = append(entries, Entry{
 			PID:    p.Pid,
+			PPID:   ppid,
 			Name:   name,
 			CPU:    cpuPct,
 			Memory: float64(memPct),
@@ -118,22 +126,19 @@ func Kill(pid int32) KillResult {
 
 	// SIGTERM — polite shutdown, gives the process a chance to clean up
 	if err := osProc.Signal(syscall.SIGTERM); err != nil {
-		// process may have already exited — treat as success
 		if err == os.ErrProcessDone {
 			return KillResult{PID: pid, Success: true}
 		}
 		return KillResult{PID: pid, Success: false, Error: fmt.Sprintf("SIGTERM failed: %v", err)}
 	}
 
-	// also kill the entire process group to catch child processes (e.g. Chrome tabs)
-	// negative PID targets the process group leader
+	// also kill the entire process group to catch child processes
 	syscall.Kill(-int(pid), syscall.SIGTERM)
 
 	// wait up to 3 seconds for graceful exit, then SIGKILL
 	for range 6 {
 		time.Sleep(500 * time.Millisecond)
 		if err := osProc.Signal(syscall.Signal(0)); err != nil {
-			// signal 0 = check if process exists, error means it's gone
 			return KillResult{PID: pid, Success: true}
 		}
 	}
