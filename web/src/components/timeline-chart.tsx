@@ -81,14 +81,14 @@ export function TimelineChart({ data }: TimelineChartProps) {
   }, [data]);
 
   return (
-    <div className="rounded-xl border border-(--border) bg-(--card) p-4 h-48 sm:h-56 lg:h-64">
+    <div className="rounded-xl border border-(--border) bg-(--card) p-4 h-64 w-full">
       <p className="mb-3 font-mono text-xs uppercase tracking-widest text-(--muted-foreground)">
         60s history
       </p>
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={data}
-          margin={{ top: 4, right: 4, left: -24, bottom: 0 }}>
+          margin={{ top: 4, right: 4, left: -24, bottom: 20 }}>
           <defs>
             <linearGradient id="gradient-cpu" x1="0" y1="0" x2="0" y2="1">
               <stop
