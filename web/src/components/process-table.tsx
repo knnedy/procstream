@@ -17,6 +17,10 @@ import {
   ArrowDown,
   Skull,
   AlertTriangle,
+  ChevronRight,
+  ChevronDown,
+  GitBranch,
+  List,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -43,7 +47,13 @@ interface PendingKill {
   name: string;
 }
 
-const columnHelper = createColumnHelper<ProcessEntry>();
+// FlatEntry extends ProcessEntry with tree metadata added by buildTree()
+interface FlatEntry extends ProcessEntry {
+  depth: number;
+  hasChildren: boolean;
+}
+
+const columnHelper = createColumnHelper<FlatEntry>();
 
 function SortIcon({ isSorted }: { isSorted: false | "asc" | "desc" }) {
   if (isSorted === "asc") return <ArrowUp className="ml-1 h-3 w-3 inline" />;
@@ -62,15 +72,77 @@ function severityClass(severity: "normal" | "warning" | "critical"): string {
   }
 }
 
+// buildTree converts the flat process array into a depth-annotated flat array
+// in tree order. Collapsed PIDs and their descendants are excluded.
+function buildTree(
+  processes: ProcessEntry[],
+  sortKey: "cpu" | "memory",
+  sortDesc: boolean,
+  collapsed: Set<number>,
+  userOnly: boolean,
+  search: string,
+): FlatEntry[] {
+  // build children map
+  const childrenMap = new Map<number, ProcessEntry[]>();
+  const pidSet = new Set(processes.map((p) => p.pid));
+
+  for (const p of processes) {
+    // treat as root if ppid is 0 or parent doesn't exist in our list
+    const parentKey = pidSet.has(p.ppid) ? p.ppid : 0;
+    if (!childrenMap.has(parentKey)) childrenMap.set(parentKey, []);
+    childrenMap.get(parentKey)!.push(p);
+  }
+
+  // sort children at each level
+  const sortFn = (a: ProcessEntry, b: ProcessEntry) =>
+    sortDesc ? b[sortKey] - a[sortKey] : a[sortKey] - b[sortKey];
+
+  for (const [, children] of childrenMap) {
+    children.sort(sortFn);
+  }
+
+  const result: FlatEntry[] = [];
+
+  function walk(pid: number, depth: number) {
+    const children = childrenMap.get(pid) ?? [];
+    for (const p of children) {
+      if (userOnly && !p.canKill) continue;
+      const kids = childrenMap.get(p.pid) ?? [];
+      const hasChildren = kids.length > 0;
+      result.push({ ...p, depth, hasChildren });
+      if (hasChildren && !collapsed.has(p.pid)) {
+        walk(p.pid, depth + 1);
+      }
+    }
+  }
+
+  walk(0, 0);
+  return result;
+}
+
 export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
   const [sorting, setSorting] = useState<SortingState>([
     { id: "cpu", desc: true },
   ]);
   const [userOnly, setUserOnly] = useState(false);
+  const [treeMode, setTreeMode] = useState(false);
+  const [collapsed, setCollapsed] = useState<Set<number>>(new Set());
   const [killingPids, setKillingPids] = useState<Set<number>>(new Set());
   const [search, setSearch] = useState("");
   const [pendingKill, setPendingKill] = useState<PendingKill | null>(null);
   const parentRef = useRef<HTMLDivElement>(null);
+
+  const toggleCollapse = useCallback((pid: number) => {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(pid)) {
+        next.delete(pid);
+      } else {
+        next.add(pid);
+      }
+      return next;
+    });
+  }, []);
 
   const confirmKill = useCallback((pid: number, name: string) => {
     setPendingKill({ pid, name });
@@ -80,7 +152,6 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
     if (!pendingKill) return;
     const { pid, name } = pendingKill;
     setPendingKill(null);
-
     setKillingPids((prev) => new Set(prev).add(pid));
 
     try {
@@ -90,19 +161,16 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
         body: JSON.stringify({ pid } satisfies KillRequest),
       });
       const result: KillResponse = await res.json();
-
       if (result.success) {
         toast.success(`${name} terminated`, {
           description: `PID ${pid} was killed successfully`,
         });
       } else {
-        toast.error(`Failed to kill ${name}`, {
-          description: result.error,
-        });
+        toast.error(`Failed to kill ${name}`, { description: result.error });
         setKillingPids((prev) => {
-          const next = new Set(prev);
-          next.delete(pid);
-          return next;
+          const n = new Set(prev);
+          n.delete(pid);
+          return n;
         });
       }
     } catch {
@@ -110,22 +178,67 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
         description: "Network error — could not reach server",
       });
       setKillingPids((prev) => {
-        const next = new Set(prev);
-        next.delete(pid);
-        return next;
+        const n = new Set(prev);
+        n.delete(pid);
+        return n;
       });
     }
   }, [pendingKill]);
+
+  const sortKey = (sorting[0]?.id ?? "cpu") as "cpu" | "memory";
+  const sortDesc = sorting[0]?.desc ?? true;
+
+  // in tree mode we build the flat+depth array ourselves
+  // in flat mode we let TanStack Table handle sorting/filtering normally
+  const treeData = useMemo(() => {
+    if (!treeMode || search) return null;
+    return buildTree(processes, sortKey, sortDesc, collapsed, userOnly, search);
+  }, [treeMode, search, processes, sortKey, sortDesc, collapsed, userOnly]);
 
   const columns = useMemo(
     () => [
       columnHelper.accessor("name", {
         header: "Process",
-        cell: (info) => (
-          <span className="font-mono text-xs font-medium text-foreground truncate max-w-45 block">
-            {info.getValue()}
-          </span>
-        ),
+        cell: (info) => {
+          const { depth, hasChildren, pid } = info.row.original;
+          const isCollapsed = collapsed.has(pid);
+
+          return (
+            <div
+              className="flex items-center gap-1 min-w-0"
+              style={{ paddingLeft: treeMode && !search ? depth * 16 : 0 }}>
+              {/* expand/collapse button */}
+              {treeMode && !search && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (hasChildren) toggleCollapse(pid);
+                  }}
+                  className={`shrink-0 rounded p-0.5 transition-colors ${
+                    hasChildren
+                      ? "text-(--muted-foreground) hover:text-foreground hover:bg-(--muted)"
+                      : "invisible"
+                  }`}>
+                  {hasChildren &&
+                    (isCollapsed ? (
+                      <ChevronRight className="h-3 w-3" />
+                    ) : (
+                      <ChevronDown className="h-3 w-3" />
+                    ))}
+                </button>
+              )}
+              {/* tree connector line for children */}
+              {treeMode && !search && depth > 0 && (
+                <span className="shrink-0 text-(--border) font-mono text-[10px] select-none">
+                  └─
+                </span>
+              )}
+              <span className="font-mono text-xs font-medium text-foreground truncate">
+                {info.getValue()}
+              </span>
+            </div>
+          );
+        },
       }),
       columnHelper.accessor("pid", {
         header: "PID",
@@ -206,35 +319,51 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
         },
       }),
     ],
-    [killingPids, confirmKill, totalRam],
+    [
+      killingPids,
+      confirmKill,
+      totalRam,
+      treeMode,
+      search,
+      collapsed,
+      toggleCollapse,
+    ],
   );
 
-  const filteredData = useMemo(() => {
+  const flatData = useMemo(() => {
+    if (treeData) return treeData;
+
     const currentPids = new Set(processes.map((p) => p.pid));
     setKillingPids((prev) => {
       const next = new Set([...prev].filter((pid) => currentPids.has(pid)));
       return next.size !== prev.size ? next : prev;
     });
 
-    return processes.filter((p) => {
-      if (userOnly && !p.canKill) return false;
-      if (search) {
-        const q = search.toLowerCase();
-        return p.name.toLowerCase().includes(q) || p.pid.toString().includes(q);
-      }
-      return true;
-    });
-  }, [processes, userOnly, search]);
+    return processes
+      .filter((p) => {
+        if (userOnly && !p.canKill) return false;
+        if (search) {
+          const q = search.toLowerCase();
+          return (
+            p.name.toLowerCase().includes(q) || p.pid.toString().includes(q)
+          );
+        }
+        return true;
+      })
+      .map((p) => ({ ...p, depth: 0, hasChildren: false }));
+  }, [treeData, processes, userOnly, search]);
 
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
-    data: filteredData,
+    data: treeData ?? flatData,
     columns,
     state: { sorting },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
+    getSortedRowModel: treeData ? getCoreRowModel() : getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
+    // disable tanstack sorting in tree mode — we sort manually in buildTree
+    manualSorting: !!treeData,
   });
 
   const rows = table.getRowModel().rows;
@@ -290,24 +419,51 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
 
       <div className="rounded-xl border border-(--border) bg-(--card)">
         {/* toolbar */}
-        <div className="flex items-center justify-between gap-4 border-b border-(--border) px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-4 py-3">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="search process or pid..."
-            className="w-64 rounded-lg border border-(--border) bg-(--muted) px-3 py-1.5 font-mono text-xs text-foreground placeholder:text-(--muted-foreground) outline-none focus:border-(--accent) transition-colors"
+            className="w-56 rounded-lg border border-(--border) bg-(--muted) px-3 py-1.5 font-mono text-xs text-foreground placeholder:text-(--muted-foreground) outline-none focus:border-(--accent) transition-colors"
           />
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs text-(--muted-foreground)">
-              user tasks only
-            </span>
-            <Switch
-              checked={userOnly}
-              onCheckedChange={setUserOnly}
-              className="data-[state=checked]:bg-(--accent) data-[state=unchecked]:bg-(--muted-foreground)/30"
-            />
+          <div className="flex items-center gap-4">
+            {/* tree mode toggle */}
+            <button
+              onClick={() => setTreeMode((v) => !v)}
+              className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs transition-all ${
+                treeMode
+                  ? "border-(--accent) bg-(--accent)/10 text-(--accent)"
+                  : "border-(--border) text-(--muted-foreground) hover:text-foreground hover:border-(--muted-foreground)"
+              }`}>
+              {treeMode ? (
+                <GitBranch className="h-3 w-3" />
+              ) : (
+                <List className="h-3 w-3" />
+              )}
+              {treeMode ? "tree" : "flat"}
+            </button>
+
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-xs text-(--muted-foreground)">
+                user tasks only
+              </span>
+              <Switch
+                checked={userOnly}
+                onCheckedChange={setUserOnly}
+                className="data-[state=checked]:bg-(--accent) data-[state=unchecked]:bg-(--muted-foreground)/30"
+              />
+            </div>
           </div>
         </div>
+
+        {/* tree mode hint */}
+        {treeMode && search && (
+          <div className="border-b border-(--border) bg-(--muted)/40 px-4 py-2">
+            <span className="font-mono text-[10px] text-(--muted-foreground)">
+              tree view disabled while searching
+            </span>
+          </div>
+        )}
 
         {/* header */}
         <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] border-b border-(--border) px-4">
@@ -346,6 +502,11 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
             {virtualItems.map((virtualItem) => {
               const row = rows[virtualItem.index];
               const killing = killingPids.has(row.original.pid);
+              const isRoot =
+                treeMode &&
+                !search &&
+                row.original.depth === 0 &&
+                row.original.hasChildren;
 
               return (
                 <div
@@ -357,8 +518,12 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
                     right: 0,
                     height: virtualItem.size,
                   }}
-                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] items-center border-b border-(--border)/50 px-4 transition-opacity ${
-                    killing ? "opacity-40" : "hover:bg-(--muted)/50"
+                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] items-center border-b px-4 transition-all ${
+                    killing
+                      ? "opacity-40 border-(--border)/50"
+                      : isRoot
+                        ? "bg-(--muted)/30 border-(--border)/70 hover:bg-(--muted)/50"
+                        : "border-(--border)/50 hover:bg-(--muted)/50"
                   }`}>
                   {row.getVisibleCells().map((cell) => (
                     <div key={cell.id}>
@@ -375,10 +540,17 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
         </div>
 
         {/* footer */}
-        <div className="border-t border-(--border) px-4 py-2">
+        <div className="flex items-center justify-between border-t border-(--border) px-4 py-2">
           <span className="font-mono text-[10px] text-(--muted-foreground)">
             {rows.length} processes
           </span>
+          {treeMode && !search && (
+            <button
+              onClick={() => setCollapsed(new Set())}
+              className="font-mono text-[10px] text-(--muted-foreground) hover:text-foreground transition-colors">
+              expand all
+            </button>
+          )}
         </div>
       </div>
     </>
