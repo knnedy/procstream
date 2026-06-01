@@ -15,7 +15,7 @@ import (
 type Snapshot struct {
 	CPU             float64   `json:"cpu"`
 	CPUCores        []float64 `json:"cpuCores"`
-	CPUTemp         float64   `json:"cpuTemp"`
+	CPUFreqMHz      float64   `json:"cpuFreqMHz"`
 	RAM             float64   `json:"ram"`
 	RAMUsed         uint64    `json:"ramUsed"`
 	RAMTotal        uint64    `json:"ramTotal"`
@@ -45,10 +45,19 @@ func Collect() (*Snapshot, error) {
 		return nil, err
 	}
 
-	// per-core breakdown
 	cpuCores, err := cpu.Percent(0, true)
 	if err != nil {
 		cpuCores = []float64{}
+	}
+
+	// cpu.Info() returns per-physical-cpu info including current frequency in MHz.
+	cpuFreqMHz := 0.0
+	if cpuInfos, err := cpu.Info(); err == nil && len(cpuInfos) > 0 {
+		total := 0.0
+		for _, c := range cpuInfos {
+			total += c.Mhz
+		}
+		cpuFreqMHz = total / float64(len(cpuInfos))
 	}
 
 	vmStat, err := mem.VirtualMemory()
@@ -56,13 +65,12 @@ func Collect() (*Snapshot, error) {
 		return nil, err
 	}
 
-	// disk usage for root partition
 	diskStat, err := disk.Usage("/")
 	if err != nil {
 		return nil, err
 	}
 
-	// network I/O counters — aggregate across all interfaces
+	// aggregate across all interfaces — false = don't break down per interface
 	netStats, err := net.IOCounters(false)
 	if err != nil {
 		return nil, err
@@ -90,6 +98,7 @@ func Collect() (*Snapshot, error) {
 	return &Snapshot{
 		CPU:             cpuPercents[0],
 		CPUCores:        cpuCores,
+		CPUFreqMHz:      cpuFreqMHz,
 		RAM:             vmStat.UsedPercent,
 		RAMUsed:         vmStat.Used,
 		RAMTotal:        vmStat.Total,

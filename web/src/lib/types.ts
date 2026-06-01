@@ -10,6 +10,7 @@ export interface ProcessEntry {
 export interface MetricsPayload {
   cpu: number;
   cpuCores: number[];
+  cpuFreqMHz: number;
   ram: number;
   ramUsed: number;
   ramTotal: number;
