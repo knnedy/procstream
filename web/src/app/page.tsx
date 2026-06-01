@@ -295,9 +295,19 @@ export default function Page() {
 
               {/* per-core CPU */}
               <div className="rounded-xl border border-(--border) bg-(--card) p-6 space-y-4 lg:col-span-2">
-                <p className="font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground)">
-                  per-core cpu
-                </p>
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground)">
+                    per-core cpu
+                  </p>
+                  {metrics?.cpuFreqMHz != null && metrics.cpuFreqMHz > 0 && (
+                    <span className="font-mono text-[10px] text-(--muted-foreground)">
+                      <span className="text-foreground font-medium">
+                        {(metrics.cpuFreqMHz / 1000).toFixed(2)}
+                      </span>{" "}
+                      GHz
+                    </span>
+                  )}
+                </div>
                 {metrics?.cpuCores && metrics.cpuCores.length > 0 ? (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
                     {metrics.cpuCores.map((core, i) => (
