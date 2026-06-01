@@ -80,7 +80,6 @@ function buildTree(
   sortDesc: boolean,
   collapsed: Set<number>,
   userOnly: boolean,
-  search: string,
 ): FlatEntry[] {
   // build children map
   const childrenMap = new Map<number, ProcessEntry[]>();
@@ -192,7 +191,7 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
   // in flat mode we let TanStack Table handle sorting/filtering normally
   const treeData = useMemo(() => {
     if (!treeMode || search) return null;
-    return buildTree(processes, sortKey, sortDesc, collapsed, userOnly, search);
+    return buildTree(processes, sortKey, sortDesc, collapsed, userOnly);
   }, [treeMode, search, processes, sortKey, sortDesc, collapsed, userOnly]);
 
   const columns = useMemo(
