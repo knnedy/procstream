@@ -1,5 +1,6 @@
 export interface ProcessEntry {
   pid: number;
+  ppid: number;
   name: string;
   cpu: number;
   memory: number;
