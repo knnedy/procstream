@@ -19,6 +19,9 @@ type Snapshot struct {
 	RAM             float64   `json:"ram"`
 	RAMUsed         uint64    `json:"ramUsed"`
 	RAMTotal        uint64    `json:"ramTotal"`
+	SwapUsed        uint64    `json:"swapUsed"`
+	SwapTotal       uint64    `json:"swapTotal"`
+	SwapPercent     float64   `json:"swapPercent"`
 	DiskUsed        uint64    `json:"diskUsed"`
 	DiskTotal       uint64    `json:"diskTotal"`
 	DiskPercent     float64   `json:"diskPercent"`
@@ -30,16 +33,12 @@ type Snapshot struct {
 	TimestampMillis int64     `json:"timestampMillis"`
 }
 
-// prevNetSent and prevNetRecv track the last tick's network counters
-// so we can compute per-second deltas instead of cumulative totals.
 var (
 	prevNetSent uint64
 	prevNetRecv uint64
 )
 
 func Collect() (*Snapshot, error) {
-	// 0 = diff against gopsutil's cached previous reading instead of sleeping.
-	// false = return one aggregate value across all cores, not per-core.
 	cpuPercents, err := cpu.Percent(0, false)
 	if err != nil {
 		return nil, err
@@ -50,7 +49,6 @@ func Collect() (*Snapshot, error) {
 		cpuCores = []float64{}
 	}
 
-	// cpu.Info() returns per-physical-cpu info including current frequency in MHz.
 	cpuFreqMHz := 0.0
 	if cpuInfos, err := cpu.Info(); err == nil && len(cpuInfos) > 0 {
 		total := 0.0
@@ -65,12 +63,19 @@ func Collect() (*Snapshot, error) {
 		return nil, err
 	}
 
+	// swap memory, fails silently on systems with no swap configured
+	swapUsed, swapTotal, swapPercent := uint64(0), uint64(0), 0.0
+	if swapStat, err := mem.SwapMemory(); err == nil {
+		swapUsed = swapStat.Used
+		swapTotal = swapStat.Total
+		swapPercent = swapStat.UsedPercent
+	}
+
 	diskStat, err := disk.Usage("/")
 	if err != nil {
 		return nil, err
 	}
 
-	// aggregate across all interfaces — false = don't break down per interface
 	netStats, err := net.IOCounters(false)
 	if err != nil {
 		return nil, err
@@ -102,6 +107,9 @@ func Collect() (*Snapshot, error) {
 		RAM:             vmStat.UsedPercent,
 		RAMUsed:         vmStat.Used,
 		RAMTotal:        vmStat.Total,
+		SwapUsed:        swapUsed,
+		SwapTotal:       swapTotal,
+		SwapPercent:     swapPercent,
 		DiskUsed:        diskStat.Used,
 		DiskTotal:       diskStat.Total,
 		DiskPercent:     diskStat.UsedPercent,

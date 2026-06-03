@@ -20,8 +20,7 @@ import {
 import TopOffenders from "@/components/top-offenders";
 
 const MAX_HISTORY = 60;
-const TABS = ["overview", "processes", "system"] as const;
-type Tab = (typeof TABS)[number];
+type Tab = "overview" | "processes" | "system";
 
 interface TimelinePoint {
   timestampMillis: number;
