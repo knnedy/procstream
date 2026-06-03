@@ -15,6 +15,9 @@ export interface MetricsPayload {
   ram: number;
   ramUsed: number;
   ramTotal: number;
+  swapUsed: number;
+  swapTotal: number;
+  swapPercent: number;
   diskUsed: number;
   diskTotal: number;
   diskPercent: number;
