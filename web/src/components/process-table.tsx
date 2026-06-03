@@ -21,6 +21,7 @@ import {
   ChevronDown,
   GitBranch,
   List,
+  Download,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,7 +36,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ProcessEntry, KillRequest, KillResponse } from "@/lib/types";
-import { formatPercent, formatBytes, severityFromPercent } from "@/lib/utils";
+import {
+  formatPercent,
+  formatBytes,
+  severityFromPercent,
+  exportProcessesAsCSV,
+} from "@/lib/utils";
 
 interface ProcessTableProps {
   processes: ProcessEntry[];
@@ -446,7 +452,15 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
             placeholder="search process or pid...  (/)"
             className="w-56 rounded-lg border border-(--border) bg-(--muted) px-3 py-1.5 font-mono text-xs text-foreground placeholder:text-(--muted-foreground) outline-none focus:border-(--accent) transition-colors"
           />
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
+            {/* csv export */}
+            <button
+              onClick={() => exportProcessesAsCSV(flatData, totalRam)}
+              className="flex items-center gap-1.5 rounded-lg border border-(--border) px-3 py-1.5 font-mono text-xs text-(--muted-foreground) transition-all hover:text-foreground hover:border-(--muted-foreground)">
+              <Download className="h-3 w-3" />
+              export
+            </button>
+
             {/* tree mode toggle */}
             <button
               onClick={() => setTreeMode((v) => !v)}
