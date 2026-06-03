@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useMemo, useCallback } from "react";
+import { useRef, useState, useMemo, useCallback, useEffect } from "react";
 import {
   useReactTable,
   getCoreRowModel,
@@ -352,6 +352,25 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
       .map((p) => ({ ...p, depth: 0, hasChildren: false }));
   }, [treeData, processes, userOnly, search]);
 
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      // ignore if user is already typing in an input
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+        return;
+      if (e.key === "/") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
   // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data: treeData ?? flatData,
@@ -420,9 +439,11 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
         {/* toolbar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-4 py-3">
           <input
+            ref={searchRef}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="search process or pid..."
+            onKeyDown={(e) => e.key === "Escape" && setSearch("")}
+            placeholder="search process or pid...  (/)"
             className="w-56 rounded-lg border border-(--border) bg-(--muted) px-3 py-1.5 font-mono text-xs text-foreground placeholder:text-(--muted-foreground) outline-none focus:border-(--accent) transition-colors"
           />
           <div className="flex items-center gap-4">
