@@ -17,11 +17,11 @@ import (
 // Embeds metrics.Snapshot so its fields appear inline in the JSON output.
 type Payload struct {
 	metrics.Snapshot
-	Processes []proc.Entry `json:"processes"`
+	Processes   []proc.Entry `json:"processes"`
+	Connections int          `json:"connections"`
 }
 
 // initMessage is sent once to a client immediately after they connect.
-// Contains static system info that never changes during a session.
 type initMessage struct {
 	Type       string              `json:"type"`
 	SystemInfo *metrics.SystemInfo `json:"systemInfo"`
@@ -30,8 +30,6 @@ type initMessage struct {
 // client represents one connected browser tab
 type client struct {
 	conn *websocket.Conn
-	// buffered channel — if the client is slow, up to 8 frames queue
-	// before we start dropping rather than blocking the broadcast loop.
 	send chan []byte
 }
 
@@ -75,7 +73,15 @@ func (h *Hub) Run() {
 			continue
 		}
 
-		data, err := json.Marshal(Payload{Snapshot: *snap, Processes: processes})
+		h.mu.RLock()
+		connections := len(h.clients)
+		h.mu.RUnlock()
+
+		data, err := json.Marshal(Payload{
+			Snapshot:    *snap,
+			Processes:   processes,
+			Connections: connections,
+		})
 		if err != nil {
 			log.Printf("json marshal error: %v", err)
 			continue
@@ -118,7 +124,6 @@ func (h *Hub) unregister(c *client) {
 // ServeWS upgrades an HTTP request to a WebSocket connection
 func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		// required because frontend and backend share the same origin
 		InsecureSkipVerify: true,
 	})
 	if err != nil {
@@ -134,7 +139,6 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	h.register(c)
 	defer h.unregister(c)
 
-	// send system info immediately on connect before the first tick
 	if err := h.sendSystemInfo(c); err != nil {
 		log.Printf("system info send error: %v", err)
 		return
@@ -144,7 +148,6 @@ func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
 	c.writePump()
 }
 
-// sendSystemInfo sends the static system info to a single client on connect.
 func (h *Hub) sendSystemInfo(c *client) error {
 	data, err := json.Marshal(initMessage{
 		Type:       "init",
@@ -157,7 +160,6 @@ func (h *Hub) sendSystemInfo(c *client) error {
 	return nil
 }
 
-// writePump drains the send channel and writes frames to the connection.
 func (c *client) writePump() {
 	ctx := context.Background()
 	for data := range c.send {
@@ -168,8 +170,6 @@ func (c *client) writePump() {
 	}
 }
 
-// readPump detects client disconnection. When Read() errors, it closes
-// the connection which unblocks writePump and triggers unregister.
 func (c *client) readPump() {
 	ctx := context.Background()
 	defer c.conn.Close(websocket.StatusNormalClosure, "")
