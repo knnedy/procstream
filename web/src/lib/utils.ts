@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { ProcessEntry } from "@/lib/types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -33,4 +34,45 @@ export function severityFromPercent(
   if (value >= 90) return "critical";
   if (value >= 70) return "warning";
   return "normal";
+}
+
+export function exportProcessesAsCSV(
+  processes: ProcessEntry[],
+  totalRam: number,
+): void {
+  const headers = [
+    "PID",
+    "PPID",
+    "Name",
+    "CPU %",
+    "RAM %",
+    "RAM Used",
+    "Owner",
+    "Can Kill",
+  ];
+
+  const rows = processes.map((p) => [
+    p.pid,
+    p.ppid,
+    // wrap name in quotes to handle process names with commas
+    `"${p.name}"`,
+    p.cpu.toFixed(2),
+    p.memory.toFixed(2),
+    formatBytes((p.memory / 100) * totalRam),
+    p.owner,
+    p.canKill ? "yes" : "no",
+  ]);
+
+  const csv = [headers, ...rows].map((row) => row.join(",")).join("\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+
+  anchor.href = url;
+  anchor.download = `procstream-${timestamp}.csv`;
+  anchor.click();
+
+  // revoke the object URL after the download is triggered to free memory
+  URL.revokeObjectURL(url);
 }
