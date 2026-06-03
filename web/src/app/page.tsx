@@ -153,24 +153,30 @@ export default function Page() {
           <TabsList className="mb-6 flex flex-row w-fit self-start rounded-lg bg-(--muted) border border-(--border) p-1 gap-1">
             <TabsTrigger
               value="overview"
-              className="flex items-center gap-1.5 rounded-md px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
-              <LayoutGrid className="h-3 w-3" />
-              overview
-              <span className="ml-1 font-mono text-[9px] opacity-40">1</span>
+              className="flex items-center gap-1.5 rounded-md px-3 sm:px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
+              <LayoutGrid className="h-3 w-3 shrink-0" />
+              <span className="hidden sm:inline">overview</span>
+              <span className="hidden sm:inline ml-1 font-mono text-[9px] opacity-40">
+                1
+              </span>
             </TabsTrigger>
             <TabsTrigger
               value="processes"
-              className="flex items-center gap-1.5 rounded-md px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
-              <Logs className="h-3 w-3" />
-              processes
-              <span className="ml-1 font-mono text-[9px] opacity-40">2</span>
+              className="flex items-center gap-1.5 rounded-md px-3 sm:px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
+              <Logs className="h-3 w-3 shrink-0" />
+              <span className="hidden sm:inline">processes</span>
+              <span className="hidden sm:inline ml-1 font-mono text-[9px] opacity-40">
+                2
+              </span>
             </TabsTrigger>
             <TabsTrigger
               value="system"
-              className="flex items-center gap-1.5 rounded-md px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
-              <Server className="h-3 w-3" />
-              system
-              <span className="ml-1 font-mono text-[9px] opacity-40">3</span>
+              className="flex items-center gap-1.5 rounded-md px-3 sm:px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
+              <Server className="h-3 w-3 shrink-0" />
+              <span className="hidden sm:inline">system</span>
+              <span className="hidden sm:inline ml-1 font-mono text-[9px] opacity-40">
+                3
+              </span>
             </TabsTrigger>
           </TabsList>
 

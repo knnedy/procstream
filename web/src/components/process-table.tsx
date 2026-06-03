@@ -443,25 +443,22 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
 
       <div className="rounded-xl border border-(--border) bg-(--card)">
         {/* toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-(--border) px-4 py-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-(--border) px-4 py-3">
           <input
             ref={searchRef}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setSearch("")}
             placeholder="search process or pid...  (/)"
-            className="w-56 rounded-lg border border-(--border) bg-(--muted) px-3 py-1.5 font-mono text-xs text-foreground placeholder:text-(--muted-foreground) outline-none focus:border-(--accent) transition-colors"
+            className="w-full sm:w-56 rounded-lg border border-(--border) bg-(--muted) px-3 py-1.5 font-mono text-xs text-foreground placeholder:text-(--muted-foreground) outline-none focus:border-(--accent) transition-colors"
           />
-          <div className="flex items-center gap-3">
-            {/* csv export */}
+          <div className="flex items-center gap-3 flex-wrap">
             <button
               onClick={() => exportProcessesAsCSV(flatData, totalRam)}
               className="flex items-center gap-1.5 rounded-lg border border-(--border) px-3 py-1.5 font-mono text-xs text-(--muted-foreground) transition-all hover:text-foreground hover:border-(--muted-foreground)">
               <Download className="h-3 w-3" />
-              export
+              <span className="hidden sm:inline">export</span>
             </button>
-
-            {/* tree mode toggle */}
             <button
               onClick={() => setTreeMode((v) => !v)}
               className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs transition-all ${
@@ -474,12 +471,16 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
               ) : (
                 <List className="h-3 w-3" />
               )}
-              {treeMode ? "tree" : "flat"}
+              <span className="hidden sm:inline">
+                {treeMode ? "tree" : "flat"}
+              </span>
             </button>
-
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-(--muted-foreground)">
+              <span className="font-mono text-xs text-(--muted-foreground) hidden sm:inline">
                 user tasks only
+              </span>
+              <span className="font-mono text-xs text-(--muted-foreground) sm:hidden">
+                user only
               </span>
               <Switch
                 checked={userOnly}
@@ -500,30 +501,35 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
         )}
 
         {/* header */}
-        <div className="grid grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] border-b border-(--border) px-4">
+        <div className="grid grid-cols-[2fr_1fr_1fr_80px] sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] border-b border-(--border) px-4">
           {table.getHeaderGroups().map((headerGroup) =>
-            headerGroup.headers.map((header) => (
-              <div
-                key={header.id}
-                onClick={
-                  header.column.getCanSort()
-                    ? header.column.getToggleSortingHandler()
-                    : undefined
-                }
-                className={`py-2.5 font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground) ${
-                  header.column.getCanSort()
-                    ? "cursor-pointer select-none hover:text-foreground transition-colors"
-                    : ""
-                }`}>
-                {flexRender(
-                  header.column.columnDef.header,
-                  header.getContext(),
-                )}
-                {header.column.getCanSort() && (
-                  <SortIcon isSorted={header.column.getIsSorted()} />
-                )}
-              </div>
-            )),
+            headerGroup.headers.map((header) => {
+              const hiddenOnMobile = ["pid", "owner"].includes(header.id);
+              return (
+                <div
+                  key={header.id}
+                  onClick={
+                    header.column.getCanSort()
+                      ? header.column.getToggleSortingHandler()
+                      : undefined
+                  }
+                  className={`py-2.5 font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground) ${
+                    hiddenOnMobile ? "hidden sm:block" : ""
+                  } ${
+                    header.column.getCanSort()
+                      ? "cursor-pointer select-none hover:text-foreground transition-colors"
+                      : ""
+                  }`}>
+                  {flexRender(
+                    header.column.columnDef.header,
+                    header.getContext(),
+                  )}
+                  {header.column.getCanSort() && (
+                    <SortIcon isSorted={header.column.getIsSorted()} />
+                  )}
+                </div>
+              );
+            }),
           )}
         </div>
 
@@ -552,21 +558,28 @@ export function ProcessTable({ processes, totalRam }: ProcessTableProps) {
                     right: 0,
                     height: virtualItem.size,
                   }}
-                  className={`grid grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] items-center border-b px-4 transition-all ${
+                  className={`grid grid-cols-[2fr_1fr_1fr_80px] sm:grid-cols-[2fr_1fr_1fr_1fr_1fr_80px] items-center border-b px-4 transition-all ${
                     killing
                       ? "opacity-40 border-(--border)/50"
                       : isRoot
                         ? "bg-(--muted)/30 border-(--border)/70 hover:bg-(--muted)/50"
                         : "border-(--border)/50 hover:bg-(--muted)/50"
                   }`}>
-                  {row.getVisibleCells().map((cell) => (
-                    <div key={cell.id}>
-                      {flexRender(
-                        cell.column.columnDef.cell,
-                        cell.getContext(),
-                      )}
-                    </div>
-                  ))}
+                  {row.getVisibleCells().map((cell) => {
+                    const hiddenOnMobile = ["pid", "owner"].includes(
+                      cell.column.id,
+                    );
+                    return (
+                      <div
+                        key={cell.id}
+                        className={hiddenOnMobile ? "hidden sm:block" : ""}>
+                        {flexRender(
+                          cell.column.columnDef.cell,
+                          cell.getContext(),
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               );
             })}
