@@ -20,6 +20,8 @@ import {
 import TopOffenders from "@/components/top-offenders";
 
 const MAX_HISTORY = 60;
+const TABS = ["overview", "processes", "system"] as const;
+type Tab = (typeof TABS)[number];
 
 interface TimelinePoint {
   timestampMillis: number;
@@ -31,6 +33,7 @@ interface TimelinePoint {
 export default function Page() {
   const { metrics, systemInfo, status, retryIn } = useMetrics();
 
+  const [activeTab, setActiveTab] = useState<Tab>("overview");
   const [cpuHistory, setCpuHistory] = useState<number[]>([]);
   const [ramHistory, setRamHistory] = useState<number[]>([]);
   const [timeline, setTimeline] = useState<TimelinePoint[]>([]);
@@ -53,6 +56,23 @@ export default function Page() {
       },
     ]);
   }, [metrics]);
+
+  // keyboard shortcut: 1/2/3 to switch tabs
+  // ignore when user is typing in an input
+  useEffect(() => {
+    function handleKeyDown(e: KeyboardEvent) {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+        return;
+      if (e.key === "1") setActiveTab("overview");
+      if (e.key === "2") setActiveTab("processes");
+      if (e.key === "3") setActiveTab("system");
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return (
     <div className="min-h-screen bg-background">
@@ -107,31 +127,36 @@ export default function Page() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-6">
-        <Tabs defaultValue="overview" className="flex flex-col">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as Tab)}
+          className="flex flex-col">
           <TabsList className="mb-6 flex flex-row w-fit self-start rounded-lg bg-(--muted) border border-(--border) p-1 gap-1">
             <TabsTrigger
               value="overview"
               className="flex items-center gap-1.5 rounded-md px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
               <LayoutGrid className="h-3 w-3" />
               overview
+              <span className="ml-1 font-mono text-[9px] opacity-40">1</span>
             </TabsTrigger>
             <TabsTrigger
               value="processes"
               className="flex items-center gap-1.5 rounded-md px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
               <Logs className="h-3 w-3" />
               processes
+              <span className="ml-1 font-mono text-[9px] opacity-40">2</span>
             </TabsTrigger>
             <TabsTrigger
               value="system"
               className="flex items-center gap-1.5 rounded-md px-4 py-1.5 border-none font-mono text-xs uppercase tracking-widest text-(--muted-foreground) transition-all data-[state=active]:bg-(--accent) data-[state=active]:text-(--accent-foreground) data-[state=active]:shadow-sm hover:text-foreground">
               <Server className="h-3 w-3" />
               system
+              <span className="ml-1 font-mono text-[9px] opacity-40">3</span>
             </TabsTrigger>
           </TabsList>
 
           {/*  overview tab  */}
           <TabsContent value="overview" className="space-y-6">
-            {/* four metric gauges */}
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <div className="flex items-center justify-center rounded-xl border border-(--border) bg-(--card) py-8">
                 <MetricGauge
@@ -181,10 +206,8 @@ export default function Page() {
               </div>
             </div>
 
-            {/* timeline chart */}
             <TimelineChart data={timeline} />
 
-            {/* top 5 offenders */}
             {metrics && (
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <TopOffenders
@@ -218,7 +241,6 @@ export default function Page() {
           {/*  system tab  */}
           <TabsContent value="system" className="space-y-4">
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-              {/* system info */}
               <div className="rounded-xl border border-(--border) bg-(--card) p-6 space-y-4">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground)">
                   system info
@@ -252,7 +274,6 @@ export default function Page() {
                 )}
               </div>
 
-              {/* disk info */}
               <div className="rounded-xl border border-(--border) bg-(--card) p-6 space-y-4">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground)">
                   storage
@@ -271,7 +292,6 @@ export default function Page() {
                         {formatBytes(metrics.diskTotal)}
                       </span>
                     </div>
-                    {/* disk usage bar */}
                     <div className="h-2 w-full rounded-full bg-(--muted) overflow-hidden">
                       <div
                         className="h-full rounded-full transition-all duration-500"
@@ -293,7 +313,6 @@ export default function Page() {
                 )}
               </div>
 
-              {/* per-core CPU */}
               <div className="rounded-xl border border-(--border) bg-(--card) p-6 space-y-4 lg:col-span-2">
                 <div className="flex items-center justify-between">
                   <p className="font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground)">
@@ -353,7 +372,6 @@ export default function Page() {
                 )}
               </div>
 
-              {/* network stats */}
               <div className="rounded-xl border border-(--border) bg-(--card) p-6 space-y-4 lg:col-span-2">
                 <p className="font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground)">
                   network i/o
