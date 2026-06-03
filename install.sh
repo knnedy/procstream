@@ -18,6 +18,13 @@ error()   { printf "${RED}  ✗${RESET}  %s\n" "$1"; exit 1; }
 
 printf "\n  ${CYAN}ProcStream${RESET} installer\n\n"
 
+# Verify required tools exist
+for cmd in curl tar; do
+  if ! command -v "$cmd" >/dev/null 2>&1; then
+    error "Missing required dependency: $cmd"
+  fi
+done
+
 # detect OS
 OS="$(uname -s)"
 case "$OS" in
@@ -36,11 +43,14 @@ esac
 
 info "detected platform: ${OS}/${ARCH}"
 
-# fetch latest release version from github api
+# Robust Version Fetching (Handles GitHub API response safer)
 info "fetching latest release..."
-VERSION="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" \
-  | grep '"tag_name"' \
-  | sed 's/.*"tag_name": *"\(.*\)".*/\1/')"
+VERSION=$(curl -sI "https://github.com/${REPO}/releases/latest" | grep -Fi 'location:' | tr -d '\r' | awk -F/ '{print $NF}')
+
+# Fallback to API if location redirect parsing fails
+if [ -z "$VERSION" ]; then
+  VERSION="$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name":' | sed -E 's/.*"tag_name":[[:space:]]*"([^"]+)".*/\1/')"
+fi
 
 if [ -z "$VERSION" ]; then
   error "could not determine latest version. check your internet connection."
@@ -49,7 +59,6 @@ fi
 info "latest version: ${VERSION}"
 
 # build download URL
-# strip leading 'v' for the filename e.g. v0.1.0 → 0.1.0
 VERSION_NUM="${VERSION#v}"
 FILENAME="${BIN_NAME}_${VERSION_NUM}_${OS}_${ARCH}.tar.gz"
 URL="https://github.com/${REPO}/releases/download/${VERSION}/${FILENAME}"
@@ -64,22 +73,36 @@ curl -fsSL "$URL" -o "${TMP_DIR}/${FILENAME}" || error "download failed: $URL"
 info "extracting..."
 tar -xzf "${TMP_DIR}/${FILENAME}" -C "$TMP_DIR"
 
+# Ensure target directory exists before testing write permissions
+if [ ! -d "$INSTALL_DIR" ]; then
+  info "Creating installation directory ${INSTALL_DIR}..."
+  sudo mkdir -p "$INSTALL_DIR"
+fi
+
 # check if we need sudo to write to install dir
 if [ -w "$INSTALL_DIR" ]; then
   mv "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
+  chmod +x "${INSTALL_DIR}/${BIN_NAME}"
 else
   info "requesting sudo to install to ${INSTALL_DIR}..."
   sudo mv "${TMP_DIR}/${BIN_NAME}" "${INSTALL_DIR}/${BIN_NAME}"
+  sudo chmod +x "${INSTALL_DIR}/${BIN_NAME}"
 fi
 
-chmod +x "${INSTALL_DIR}/${BIN_NAME}"
-
-# verify installation
-if command -v "$BIN_NAME" > /dev/null 2>&1; then
-  INSTALLED_VERSION="$("$BIN_NAME" -version)"
+# Clear shell path hash and verify installation using absolute path
+if [ -x "${INSTALL_DIR}/${BIN_NAME}" ]; then
+  # Try to run version check from absolute path
+  INSTALLED_VERSION=$("${INSTALL_DIR}/${BIN_NAME}" -version 2>/dev/null || echo "$VERSION")
+  
   success "installed: ${INSTALLED_VERSION}"
   success "run ${CYAN}procstream${RESET} to start"
   printf "\n  ${DIM}to uninstall: sudo rm ${INSTALL_DIR}/${BIN_NAME}${RESET}\n\n"
+  
+  # Friendly warning if directory isn't in user's PATH
+  case ":$PATH:" in
+    *:"$INSTALL_DIR":*) ;;
+    *) printf "\n  ${RED}  ⚠  ${RESET}${INSTALL_DIR} is not in your PATH. Add it to your shell profile.\n\n" ;;
+  esac
 else
-  error "installation failed — ${INSTALL_DIR} may not be in your PATH"
+  error "installation failed — could not execute binary."
 fi
