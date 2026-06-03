@@ -165,12 +165,21 @@ export default function Page() {
                   color="var(--chart-cpu)"
                 />
               </div>
-              <div className="flex items-center justify-center rounded-xl border border-(--border) bg-(--card) py-8">
+              <div className="flex items-center justify-center rounded-xl border border-(--border) bg-(--card) py-8 px-4">
                 <MetricGauge
                   label="RAM"
                   value={metrics?.ram ?? 0}
                   history={ramHistory}
                   color="var(--chart-ram)"
+                  swap={
+                    metrics
+                      ? {
+                          used: metrics.swapUsed,
+                          total: metrics.swapTotal,
+                          percent: metrics.swapPercent,
+                        }
+                      : undefined
+                  }
                 />
               </div>
               <div className="flex items-center justify-center rounded-xl border border-(--border) bg-(--card) py-8">
@@ -278,36 +287,74 @@ export default function Page() {
                   storage
                 </p>
                 {metrics && (
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <HardDrive className="h-4 w-4 text-(--accent)" />
-                        <span className="font-mono text-xs text-foreground">
-                          /
+                  <div className="space-y-6">
+                    {/* disk */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <HardDrive className="h-4 w-4 text-(--accent)" />
+                          <span className="font-mono text-xs text-foreground">
+                            /
+                          </span>
+                        </div>
+                        <span className="font-mono text-xs text-(--muted-foreground)">
+                          {formatBytes(metrics.diskUsed)} /{" "}
+                          {formatBytes(metrics.diskTotal)}
                         </span>
                       </div>
-                      <span className="font-mono text-xs text-(--muted-foreground)">
-                        {formatBytes(metrics.diskUsed)} /{" "}
-                        {formatBytes(metrics.diskTotal)}
-                      </span>
+                      <div className="h-2 w-full rounded-full bg-(--muted) overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${metrics.diskPercent}%`,
+                            background:
+                              metrics.diskPercent >= 90
+                                ? "var(--severity-critical)"
+                                : metrics.diskPercent >= 70
+                                  ? "var(--severity-warning)"
+                                  : "var(--accent)",
+                          }}
+                        />
+                      </div>
+                      <p className="font-mono text-xs text-(--muted-foreground)">
+                        {formatPercent(metrics.diskPercent)} used
+                      </p>
                     </div>
-                    <div className="h-2 w-full rounded-full bg-(--muted) overflow-hidden">
-                      <div
-                        className="h-full rounded-full transition-all duration-500"
-                        style={{
-                          width: `${metrics.diskPercent}%`,
-                          background:
-                            metrics.diskPercent >= 90
-                              ? "var(--severity-critical)"
-                              : metrics.diskPercent >= 70
-                                ? "var(--severity-warning)"
-                                : "var(--accent)",
-                        }}
-                      />
-                    </div>
-                    <p className="font-mono text-xs text-(--muted-foreground)">
-                      {formatPercent(metrics.diskPercent)} used
-                    </p>
+
+                    {/* swap — only rendered if swap is configured on this system */}
+                    {metrics.swapTotal > 0 && (
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            <HardDrive className="h-4 w-4 text-(--muted-foreground)" />
+                            <span className="font-mono text-xs text-foreground">
+                              swap
+                            </span>
+                          </div>
+                          <span className="font-mono text-xs text-(--muted-foreground)">
+                            {formatBytes(metrics.swapUsed)} /{" "}
+                            {formatBytes(metrics.swapTotal)}
+                          </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-(--muted) overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{
+                              width: `${metrics.swapPercent}%`,
+                              background:
+                                metrics.swapPercent >= 90
+                                  ? "var(--severity-critical)"
+                                  : metrics.swapPercent >= 70
+                                    ? "var(--severity-warning)"
+                                    : "var(--muted-foreground)",
+                            }}
+                          />
+                        </div>
+                        <p className="font-mono text-xs text-(--muted-foreground)">
+                          {formatPercent(metrics.swapPercent)} used
+                        </p>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

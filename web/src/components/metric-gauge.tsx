@@ -2,13 +2,18 @@
 
 import { useMemo } from "react";
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
-import { severityFromPercent, formatPercent } from "@/lib/utils";
+import { severityFromPercent, formatPercent, formatBytes } from "@/lib/utils";
 
 interface MetricGaugeProps {
   label: string;
   value: number;
   history: number[];
   color: string;
+  swap?: {
+    used: number;
+    total: number;
+    percent: number;
+  };
 }
 
 const RING_SIZE = 120;
@@ -32,6 +37,7 @@ export function MetricGauge({
   value,
   history,
   color,
+  swap,
 }: MetricGaugeProps) {
   const severity = severityFromPercent(value);
   const ringColor = severityColor(severity);
@@ -39,16 +45,22 @@ export function MetricGauge({
 
   const chartData = useMemo(() => history.map((v, i) => ({ i, v })), [history]);
 
+  const swapSeverityColor = swap
+    ? swap.percent >= 90
+      ? "var(--severity-critical)"
+      : swap.percent >= 70
+        ? "var(--severity-warning)"
+        : "var(--muted-foreground)"
+    : null;
+
   return (
-    <div className="flex flex-col items-center gap-3">
+    <div className="flex flex-col items-center gap-3 w-full">
       {/* ring */}
       <div className="relative" style={{ width: RING_SIZE, height: RING_SIZE }}>
         <svg
           width={RING_SIZE}
           height={RING_SIZE}
-          className="-rotate-90"
           style={{ transform: "rotate(-90deg)" }}>
-          {/* track */}
           <circle
             cx={RING_SIZE / 2}
             cy={RING_SIZE / 2}
@@ -57,7 +69,6 @@ export function MetricGauge({
             stroke="var(--border)"
             strokeWidth={STROKE_WIDTH}
           />
-          {/* fill */}
           <circle
             cx={RING_SIZE / 2}
             cy={RING_SIZE / 2}
@@ -73,8 +84,6 @@ export function MetricGauge({
             }}
           />
         </svg>
-
-        {/* center label */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span
             className="font-mono text-xl font-bold leading-none"
@@ -125,6 +134,31 @@ export function MetricGauge({
           </AreaChart>
         </ResponsiveContainer>
       </div>
+
+      {/* swap bar to be only shown on RAM gauge */}
+      {swap && swap.total > 0 && (
+        <div className="w-full space-y-1 px-1">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[10px] uppercase tracking-widest text-(--muted-foreground)">
+              swap
+            </span>
+            <span
+              className="font-mono text-[10px]"
+              style={{ color: swapSeverityColor ?? undefined }}>
+              {formatBytes(swap.used)} / {formatBytes(swap.total)}
+            </span>
+          </div>
+          <div className="h-1 w-full rounded-full bg-(--muted) overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-500"
+              style={{
+                width: `${swap.percent}%`,
+                background: swapSeverityColor ?? "var(--muted-foreground)",
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
