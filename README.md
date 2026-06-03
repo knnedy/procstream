@@ -24,31 +24,16 @@ A lightweight, self-contained Linux system monitor that serves a real-time web d
 ### Download the binary
 
 ```bash
-# amd64 (most desktops and servers)
-curl -L https://github.com/knnedy/procstream/releases/download/v0.1.0/procstream_0.1.0_linux_amd64.tar.gz | tar -xz
-
-# arm64 (Raspberry Pi, ARM servers)
-curl -L https://github.com/knnedy/procstream/releases/download/v0.1.0/procstream_0.1.0_linux_arm64.tar.gz | tar -xz
+curl -fsSL https://raw.githubusercontent.com/knnedy/procstream/main/install.sh | sh
 ```
 
-### Make it executable and run
+Then run:
 
 ```bash
-chmod +x procstream
-./procstream
+procstream
 ```
 
-Then open your browser at:
-
-```
-http://localhost:8080
-```
-
-Or from another device on the same network:
-
-```
-http://<your-ip>:8080
-```
+That's it. Open your browser at `http://localhost:8080` or the network URL printed in your terminal.
 
 ---
 
@@ -70,30 +55,30 @@ Usage of procstream:
 
 ```bash
 # run with defaults
-./procstream
+procstream
 
 # run on a custom port
-./procstream -port 9090
+procstream -port 9090
 
 # restrict to localhost only
-./procstream -host 127.0.0.1
+procstream -host 127.0.0.1
 
 # increase scrape interval to reduce CPU overhead
-./procstream -interval 1s
+procstream -interval 1s
 
 # check version
-./procstream -version
+procstream -version
 ```
 
 ---
 
 ## Dashboard
 
-| Tab           | Contents                                                                             |
-| ------------- | ------------------------------------------------------------------------------------ |
-| **Overview**  | CPU, RAM, disk and network gauges · 60s timeline chart · top 5 CPU and RAM processes |
-| **Processes** | Full sortable, searchable process table with kill support                            |
-| **System**    | Hostname, OS, kernel, CPU model · per-core breakdown · disk and network I/O stats    |
+| Tab           | Contents                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| **Overview**  | CPU, RAM, disk and network gauges · swap usage · 60s timeline chart · top 5 CPU and RAM processes     |
+| **Processes** | Sortable, searchable virtualised process table · tree/flat view · CSV export · kill with confirmation |
+| **System**    | Hostname, OS, kernel, CPU model and frequency · per-core breakdown · storage and swap · network I/O   |
 
 ---
 
@@ -105,6 +90,22 @@ ProcStream enforces native Linux user-space permission boundaries without requir
 - The **Kill** button is only enabled for processes you own.
 - Root and system processes (`UID 0`) are always protected regardless of who runs the binary.
 - Kill requests are verified server-side on every request — the frontend flag is UX only.
+
+---
+
+## Manual Installation
+
+If you prefer to install manually:
+
+```bash
+# amd64
+curl -L https://github.com/knnedy/procstream/releases/latest/download/procstream_linux_amd64.tar.gz | tar -xz
+sudo mv procstream /usr/local/bin/
+
+# arm64 (Raspberry Pi, ARM servers)
+curl -L https://github.com/knnedy/procstream/releases/latest/download/procstream_linux_arm64.tar.gz | tar -xz
+sudo mv procstream /usr/local/bin/
+```
 
 ---
 
@@ -134,13 +135,21 @@ sha256sum -c checksums.txt
 
 ---
 
+## Uninstalling
+
+```bash
+sudo rm /usr/local/bin/procstream
+```
+
+---
+
 ## Tech Stack
 
-| Layer        | Technology                                                |
-| ------------ | --------------------------------------------------------- |
-| Backend      | Go, `net/http`, `coder/websocket`, `gopsutil/v4`          |
-| Frontend     | Next.js 16, TypeScript, Tailwind CSS, shadcn/ui, Recharts |
-| Distribution | Single binary via `go:embed`                              |
+| Layer        | Technology                                                   |
+| ------------ | ------------------------------------------------------------ |
+| Backend      | Go, `net/http`, `coder/websocket`, `gopsutil/v4`, `lipgloss` |
+| Frontend     | Next.js 16, TypeScript, Tailwind CSS, shadcn/ui, Recharts    |
+| Distribution | Single binary via `go:embed`                                 |
 
 ---
 
