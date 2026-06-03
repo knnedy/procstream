@@ -8,24 +8,20 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/knnedy/procstream/internal/config"
 	"github.com/knnedy/procstream/internal/proc"
 	"github.com/knnedy/procstream/internal/ws"
 )
 
-// Version is set at build time by GoReleaser via -ldflags.
-// Falls back to "dev" when built without GoReleaser.
 var Version = "dev"
 
-// lanIP returns the first non-loopback IPv4 address found on the machine.
-// This is the address other devices on the LAN can use to reach the server.
 func lanIP() string {
 	ifaces, err := net.Interfaces()
 	if err != nil {
 		return ""
 	}
 	for _, iface := range ifaces {
-		// skip loopback and interfaces that are down
 		if iface.Flags&net.FlagLoopback != 0 || iface.Flags&net.FlagUp == 0 {
 			continue
 		}
@@ -44,13 +40,96 @@ func lanIP() string {
 			if ip == nil || ip.IsLoopback() {
 				continue
 			}
-			// only return IPv4 addresses
 			if ip = ip.To4(); ip != nil {
 				return ip.String()
 			}
 		}
 	}
 	return ""
+}
+
+func printBanner(cfg *config.Config) {
+	var (
+		accent = lipgloss.Color("#06b6d4")
+		muted  = lipgloss.Color("#6b7280")
+		white  = lipgloss.Color("#e8eaf0")
+		green  = lipgloss.Color("#10b981")
+		bgDark = lipgloss.Color("#13161e")
+	)
+
+	logo := lipgloss.NewStyle().
+		Bold(true).
+		Foreground(accent).
+		Render("ProcStream")
+
+	version := lipgloss.NewStyle().
+		Foreground(muted).
+		Render("v" + Version)
+
+	labelStyle := lipgloss.NewStyle().
+		Foreground(muted).
+		Width(10)
+
+	urlStyle := lipgloss.NewStyle().
+		Foreground(accent).
+		Underline(true)
+
+	dimStyle := lipgloss.NewStyle().
+		Foreground(muted)
+
+	dotStyle := lipgloss.NewStyle().
+		Foreground(green).
+		Render("●")
+
+	uidStyle := lipgloss.NewStyle().
+		Foreground(white).
+		Render(fmt.Sprintf("%d", proc.CurrentUID()))
+
+	localURL := fmt.Sprintf("http://localhost:%d", cfg.Port)
+	lanURL := ""
+	if ip := lanIP(); ip != "" {
+		lanURL = fmt.Sprintf("http://%s:%d", ip, cfg.Port)
+	}
+
+	innerWidth := 44
+
+	divider := lipgloss.NewStyle().
+		Foreground(muted).
+		Render(fmt.Sprintf("  %s", repeatChar("─", innerWidth)))
+
+	boxStyle := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		BorderForeground(lipgloss.Color("#1e2130")).
+		Background(bgDark).
+		Padding(1, 3).
+		Width(innerWidth + 8)
+
+	content := fmt.Sprintf("%s %s\n\n", logo, version) +
+		fmt.Sprintf("%s %s %s\n", dotStyle, labelStyle.Render("local"), urlStyle.Render(localURL))
+
+	if lanURL != "" {
+		content += fmt.Sprintf("%s %s %s\n", dotStyle, labelStyle.Render("network"), urlStyle.Render(lanURL))
+	}
+
+	content += divider + "\n" +
+		fmt.Sprintf("  %s %s  %s %s",
+			dimStyle.Render("uid"),
+			uidStyle,
+			dimStyle.Render("interval"),
+			dimStyle.Render(cfg.Interval.String()),
+		)
+
+	fmt.Println()
+	fmt.Println(boxStyle.Render(content))
+	fmt.Println()
+}
+
+func repeatChar(char string, n int) string {
+	result := ""
+	for range n {
+		result += char
+	}
+	return result
 }
 
 func main() {
@@ -74,23 +153,7 @@ func main() {
 	mux.HandleFunc("/ws", hub.ServeWS)
 	mux.HandleFunc("/kill", proc.HandleKill)
 
-	// ANSI Color constants for readability
-	const (
-		g = "\033[32m" // Green
-		c = "\033[36m" // Cyan
-		d = "\033[2m"  // Dim
-		r = "\033[0m"  // Reset
-	)
-
-	fmt.Println()
-	fmt.Printf("  %sProcStream%s %s%s%s\n", g, r, d, Version, r)
-	fmt.Printf("  %suid: %d%s\n\n", d, proc.CurrentUID(), r)
-
-	fmt.Printf("  %s➜%s  Local:   %shttp://localhost:%d%s\n", c, r, c, cfg.Port, r)
-	if ip := lanIP(); ip != "" {
-		fmt.Printf("  %s➜%s  Network: %shttp://%s:%d%s\n", d, r, c, ip, cfg.Port, r)
-	}
-	fmt.Println()
+	printBanner(cfg)
 
 	if err := http.ListenAndServe(cfg.Addr(), mux); err != nil {
 		log.Fatal(err)
