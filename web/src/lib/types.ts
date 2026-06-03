@@ -27,6 +27,7 @@ export interface MetricsPayload {
   netRecvPerSec: number;
   uptime: number;
   timestampMillis: number;
+  connections: number;
   processes: ProcessEntry[];
 }
 

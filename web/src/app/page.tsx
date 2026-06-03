@@ -110,6 +110,26 @@ export default function Page() {
                     {metrics.processes.length}
                   </span>
                 </span>
+                <span className="hidden lg:inline">
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={`${metrics.connections} active ${metrics.connections === 1 ? "viewer" : "viewers"}`}>
+                    <span
+                      className="inline-block h-1.5 w-1.5 rounded-full"
+                      style={{
+                        background:
+                          metrics.connections > 1
+                            ? "var(--severity-warning)"
+                            : "var(--status-connected)",
+                        boxShadow: `0 0 4px ${metrics.connections > 1 ? "var(--severity-warning)" : "var(--status-connected)"}`,
+                      }}
+                    />
+                    <span className="text-foreground">
+                      {metrics.connections}
+                    </span>{" "}
+                    {metrics.connections === 1 ? "viewer" : "viewers"}
+                  </span>
+                </span>
                 {systemInfo && (
                   <span className="hidden lg:inline">
                     host{" "}
