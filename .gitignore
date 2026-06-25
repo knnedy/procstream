@@ -1,6 +1,7 @@
 # Go
 bin/
 cmd/procstream/out/
+tmp/
 
 # GoReleaser output
 dist/
