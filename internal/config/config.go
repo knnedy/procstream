@@ -43,7 +43,7 @@ func Parse() *Config {
 	flag.IntVar(
 		&cfg.Port,
 		"port",
-		8080,
+		7070,
 		"TCP port for the HTTP server and WebSocket endpoint",
 	)
 
