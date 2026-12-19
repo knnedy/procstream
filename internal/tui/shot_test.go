@@ -145,6 +145,8 @@ func TestShot(t *testing.T) {
 		{"follow", 160, 48, func(m *Model) { pick(m, "pipewire"); press(m, "f") }, nil},
 		{"copy", 160, 48, func(m *Model) { pick(m, "cargo"); press(m, "y", "j", "j") }, nil},
 		{"open", 120, 30, func(m *Model) { m.inspect = fakeInspect; pick(m, "firefox"); run(m, m.onKey(keyPress("o"))) }, nil},
+		{"help", 160, 48, func(m *Model) { press(m, "?") }, nil},
+		{"help", 80, 24, func(m *Model) { press(m, "?") }, nil},
 		{"spike", 160, 48, func(m *Model) { press(m, "N", "m", "a", "N") }, nil},
 		{"compare", 160, 48, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
 		{"compare", 80, 24, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},

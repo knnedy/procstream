@@ -211,7 +211,9 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawTable(c, body, l)
 	m.drawHistoryBar(c, m.h-2, hist, m.mo.live)
 	m.drawKeys(c, l)
-	if m.kill != nil {
+	if m.help != nil {
+		m.drawHelp(c)
+	} else if m.kill != nil {
 		m.drawKill(c)
 	} else if m.action != nil {
 		m.drawAction(c)
@@ -873,7 +875,6 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	if th.Glyph.Unicode {
 		enter = "⏎"
 	}
-	// Only keys that work today; kill, rewind, commands and help join as they are built.
 	pairs := [][2]string{{"/", "filter"}, {enter, "details"}, {"x", "kill"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}}
 	if m.detailsOpen && l.size != Wide {
 		pairs = [][2]string{{"esc", "close"}, {"j", "next"}, {"k", "previous"}}
@@ -896,6 +897,8 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		}
 	}
 	switch {
+	case m.help != nil:
+		pairs = [][2]string{{"esc", "close"}}
 	case m.kill != nil || m.action != nil || m.copy != nil || m.insp != nil:
 		pairs = nil // the overlay shows its own keys
 	case m.comparing:
@@ -911,8 +914,9 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	case m.mo.rewind && !(m.detailsOpen && l.size != Wide):
 		pairs = append(pairs[:2], append([][2]string{{"n N", "spike"}, {"m", "mark"}}, pairs[2:]...)...)
 	}
-	// Quit is pinned to the right, so it is the one key that never falls off a narrow screen.
+	// Help and quit are pinned to the right, so they never fall off a narrow screen.
 	quitW := draw.KeycapWidth("q", "quit")
+	helpW := draw.KeycapWidth("?", "help")
 	rw := width(right...)
 	if rw > 0 {
 		m.line(c, m.w-1-rw, y, rw, right...)
@@ -921,6 +925,11 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	qx := m.w - 1 - rw - quitW
 	draw.Keycap(c, qx, y, qx+quitW, "q", "quit", th)
 	limit := qx - 2
+	if m.help == nil {
+		hx := qx - 1 - helpW
+		draw.Keycap(c, hx, y, hx+helpW, "?", "help", th)
+		limit = hx - 2
+	}
 	x := 1
 	if time.Now().Before(m.note.until) { // a message takes the place of the keys for a moment
 		m.line(c, x, y, limit-x, seg{m.note.text, m.bold(th.Time)})

@@ -87,6 +87,7 @@ type Model struct {
 	action    *actionState // the open signal or renice overlay
 	copy      *copyState   // the open copy overlay
 	insp      *inspState   // the open "what it has open" overlay
+	help      *helpState   // the open help screen
 	inspect   func(context.Context, collector.Key) collector.Inspection
 	ports     portCache // the selected process's listening ports, for details
 	clip      func(string) (string, error)
@@ -236,6 +237,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.help != nil {
+		return m.helpKey(k)
+	}
 	if m.kill != nil {
 		return m.killKey(k)
 	}
@@ -247,6 +251,10 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	}
 	if m.insp != nil {
 		m.inspKey(k)
+		return nil
+	}
+	if k.String() == "?" {
+		m.help = &helpState{}
 		return nil
 	}
 	if m.pending != "" {

@@ -234,7 +234,11 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 - **Ports in details:** a `listens  3000, 8080` fact for the selected process, re-read every 5 s
   only while the details panel shows it (Linux and Windows; on macOS only `o` reads it, as lsof is
   too heavy to poll).
-- **Help (`?`):** every key, grouped by screen.
+- **Help (`?`):** every key in groups (Move, View, Act, Rewind, Filter, Mouse, Anywhere), packed
+  into up to three balanced columns (two at 80 wide, scrolling with `j` `k` when it does not fit),
+  framed in `accent` and sized to its content. The group for the current mode is lit `accent` with
+  `● now` (Rewind while rewinding, Act with tags, Filter with a filter). Modal: only scroll, `esc`,
+  `?` and `q` work. `? help` is pinned beside `q quit` in the key bar, so it never falls off.
 
 ## Motion
 
