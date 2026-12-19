@@ -1,5 +1,9 @@
 # ProcStream
 
+[![ci](https://github.com/knnedy/procstream/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/knnedy/procstream/actions/workflows/ci.yaml)
+[![release](https://img.shields.io/github/v/release/knnedy/procstream)](https://github.com/knnedy/procstream/releases/latest)
+[![license](https://img.shields.io/github/license/knnedy/procstream)](LICENSE)
+
 A lightweight, self-contained Linux system monitor that serves a real-time web dashboard over your local network. No installation required — just download and run a single binary.
 
 ![ProcStream Dashboard](https://raw.githubusercontent.com/knnedy/procstream/main/preview.png)
