@@ -52,6 +52,16 @@ func TestSystemOnThisMachine(t *testing.T) {
 	if !s.NetRx.OK() {
 		t.Fatalf("net rx unavailable: %s", s.NetRx.Reason())
 	}
+	var rx uint64
+	for _, f := range s.Ifaces {
+		if f.Name == "" || !countedInterface(f.Name) {
+			t.Fatalf("interface %+v should not be listed", f)
+		}
+		rx += f.Rx
+	}
+	if float64(rx) != s.NetRx.Or(-1) {
+		t.Fatalf("interfaces add up to %d, total says %v", rx, s.NetRx)
+	}
 	st, _ := g.Static(ctx)
 	if st.Cores <= 0 || st.OS == "" {
 		t.Fatalf("static = %+v", st)

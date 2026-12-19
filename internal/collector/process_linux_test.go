@@ -95,3 +95,20 @@ func BenchmarkSystem(b *testing.B) {
 		}
 	}
 }
+
+func TestLinuxStateLetters(t *testing.T) {
+	for c, want := range map[byte]State{'R': StateRunning, 'S': StateSleeping, 'D': StateDiskWait, 'T': StateStopped, 't': StateStopped, 'Z': StateZombie, 'I': StateIdle, 'X': StateUnknown} {
+		if got := linuxState(c); got != want {
+			t.Errorf("%c = %v, want %v", c, got, want)
+		}
+	}
+	procs, err := NewGopsutil().Processes(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range procs {
+		if p.PID == int32(os.Getpid()) && p.State != StateRunning && p.State != StateSleeping {
+			t.Fatalf("this test process is %q, want running or sleeping", p.State)
+		}
+	}
+}

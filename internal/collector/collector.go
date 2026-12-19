@@ -58,9 +58,16 @@ type System struct {
 	DiskWrite metric.Value
 	NetRx     metric.Value // cumulative bytes across non-loopback interfaces
 	NetTx     metric.Value
+	Ifaces    []Iface // the interfaces counted in NetRx and NetTx
 
 	Load   [3]metric.Value
 	Uptime metric.Value // seconds
+}
+
+// Iface is one network interface's cumulative byte counters.
+type Iface struct {
+	Name   string
+	Rx, Tx uint64
 }
 
 // Disk is one mounted filesystem.
@@ -83,6 +90,24 @@ type Proc struct {
 	CPUTime float64 // cumulative user+system seconds
 	RSS     uint64  // bytes
 	Threads int32
+	State   State // StateUnknown where the OS gives no cheap way to read it
+}
+
+// State is what a process is doing, as the kernel reports it.
+type State uint8
+
+const (
+	StateUnknown  State = iota
+	StateRunning        // on a CPU or ready to run
+	StateSleeping       // waiting for something (most processes, most of the time)
+	StateDiskWait       // uninterruptible wait, usually on disk I/O
+	StateStopped        // paused by a signal or a debugger
+	StateZombie         // exited, waiting for its parent to collect it
+	StateIdle           // an idle kernel thread
+)
+
+func (s State) String() string {
+	return [...]string{"", "running", "sleeping", "waiting on disk", "stopped", "zombie", "idle"}[min(int(s), 6)]
 }
 
 // Key identifies a process across PID reuse.

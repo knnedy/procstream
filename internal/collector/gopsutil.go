@@ -107,6 +107,7 @@ func (g *Gopsutil) System(ctx context.Context) (System, error) {
 			if countedInterface(c.Name) {
 				rx += c.BytesRecv
 				tx += c.BytesSent
+				s.Ifaces = append(s.Ifaces, Iface{Name: c.Name, Rx: c.BytesRecv, Tx: c.BytesSent})
 			}
 		}
 		s.NetRx, s.NetTx = metric.Of(float64(rx)), metric.Of(float64(tx))

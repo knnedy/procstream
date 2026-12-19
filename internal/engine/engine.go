@@ -51,6 +51,7 @@ type SystemSample struct {
 	SwapTotal, SwapUsed                        metric.Value
 
 	NetRx, NetTx        metric.Value // bytes per second
+	Ifaces              []IfaceRate  // per interface, the parts of NetRx and NetTx
 	DiskRead, DiskWrite metric.Value // bytes per second
 	Disks               []collector.Disk
 	Load                [3]metric.Value
@@ -67,7 +68,14 @@ type ProcSample struct {
 	CPU     metric.Value // percent of one core over the last interval
 	RSS     uint64
 	Threads int32
+	State   collector.State
 	Cmd     string
+}
+
+// IfaceRate is one network interface's traffic in bytes per second.
+type IfaceRate struct {
+	Name   string
+	Rx, Tx metric.Value
 }
 
 // ProcSnapshot is every process at one moment.
@@ -154,6 +162,7 @@ func (e *Engine) SampleSystem(ctx context.Context) (SystemSample, error) {
 				}
 			}
 			s.NetRx, s.NetTx = rate(p.NetRx, raw.NetRx, dt), rate(p.NetTx, raw.NetTx, dt)
+			s.Ifaces = ifaceRates(p.Ifaces, raw.Ifaces, dt)
 			s.DiskRead, s.DiskWrite = rate(p.DiskRead, raw.DiskRead, dt), rate(p.DiskWrite, raw.DiskWrite, dt)
 		}
 	}
@@ -163,6 +172,22 @@ func (e *Engine) SampleSystem(ctx context.Context) (SystemSample, error) {
 	e.hist.addSystem(s)
 	e.mu.Unlock()
 	return s, nil
+}
+
+// ifaceRates matches interfaces by name; one that just appeared has no rate yet.
+func ifaceRates(prev, cur []collector.Iface, dt float64) []IfaceRate {
+	out := make([]IfaceRate, 0, len(cur))
+	for _, c := range cur {
+		r := IfaceRate{Name: c.Name, Rx: metric.Unavailable("warming up"), Tx: metric.Unavailable("warming up")}
+		for _, p := range prev {
+			if p.Name == c.Name {
+				r.Rx = rate(metric.Of(float64(p.Rx)), metric.Of(float64(c.Rx)), dt)
+				r.Tx = rate(metric.Of(float64(p.Tx)), metric.Of(float64(c.Tx)), dt)
+			}
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 func busyShare(prev, cur collector.CPUTimes) metric.Value {
@@ -205,7 +230,7 @@ func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
 	ceiling := 100 * float64(max(runtime.NumCPU(), len(e.LatestSystem().Cores))) // no process can beat every core
 	for _, p := range raw {
 		k := p.Key()
-		ps := ProcSample{Key: k, PPID: p.PPID, Name: p.Name, User: p.User, UID: p.UID, RSS: p.RSS, Threads: p.Threads}
+		ps := ProcSample{Key: k, PPID: p.PPID, Name: p.Name, User: p.User, UID: p.UID, RSS: p.RSS, Threads: p.Threads, State: p.State}
 		prev, seen := e.prevProcs[k]
 		switch {
 		case gap:

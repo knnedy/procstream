@@ -68,6 +68,7 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 			CPUTime: float64(st.utime+st.stime) / clockTicks,
 			RSS:     st.rssPages * c.page,
 			Threads: st.threads,
+			State:   linuxState(st.state),
 			UID:     -1,
 		}
 		k := p.Key()
@@ -144,6 +145,25 @@ func parseStat(b []byte) (statFields, error) {
 	s.startTicks = int64(num(22))
 	s.rssPages = num(24)
 	return s, nil
+}
+
+// linuxState maps the state letter in /proc/<pid>/stat.
+func linuxState(c byte) State {
+	switch c {
+	case 'R':
+		return StateRunning
+	case 'S':
+		return StateSleeping
+	case 'D':
+		return StateDiskWait
+	case 'T', 't':
+		return StateStopped
+	case 'Z':
+		return StateZombie
+	case 'I':
+		return StateIdle
+	}
+	return StateUnknown
 }
 
 func argv0(path string) string {

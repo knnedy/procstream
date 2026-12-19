@@ -374,6 +374,9 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 			facts[0] = []seg{{gIn + " ", m.bold(cIn)}, {label, m.st(th.Muted)}}
 			facts[1] = []seg{{gOut + " ", m.bold(cOut)}, {or(vOut, draw.Rate), m.st(th.Sub)}}
 			facts[2] = []seg{{"peak " + draw.Bytes(peak(up)) + "/s", m.st(th.Muted)}}
+			if name := busiestIface(hist, now.Add(-span)); name != "" && i == chartNet {
+				facts[2] = []seg{{name, m.st(th.Muted)}}
+			}
 			if d, ok := rootDisk(s, g.Dot); ok && i == chartDisk {
 				facts[2] = []seg{{d, m.st(th.Muted)}}
 			}
@@ -421,6 +424,31 @@ func (m *Model) facts(c *draw.Canvas, r, ir draw.Rect, after int, facts [3][]seg
 	for j, f := range facts {
 		m.line(c, fx, ir.Y+1+j, fw, f...)
 	}
+}
+
+// busiestIface names the interface that moved the most bytes since from, or the first
+// one when nothing moved; empty when the OS lists none.
+func busiestIface(hist []engine.SystemSample, from time.Time) string {
+	total := map[string]float64{}
+	first := ""
+	for _, s := range hist {
+		for _, f := range s.Ifaces {
+			if first == "" {
+				first = f.Name
+			}
+			if s.At.Before(from) {
+				continue
+			}
+			total[f.Name] += f.Rx.Or(0) + f.Tx.Or(0)
+		}
+	}
+	best, most := first, 0.0
+	for name, v := range total {
+		if v > most || (v == most && v > 0 && name < best) {
+			best, most = name, v
+		}
+	}
+	return best
 }
 
 // rootDisk names the disk holding / (or the first one) with how full it is: "nvme0n1 · 41%".

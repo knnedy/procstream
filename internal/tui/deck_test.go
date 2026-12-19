@@ -158,3 +158,20 @@ func TestPlainTerminalsGetReadableNumbers(t *testing.T) {
 		t.Fatal("no block-font digits in ASCII: they read as ###")
 	}
 }
+
+func TestBusiestInterfaceIsNamed(t *testing.T) {
+	at := func(s int, rx, eth float64) engine.SystemSample {
+		return engine.SystemSample{At: t0.Add(time.Duration(s) * time.Second), Ifaces: []engine.IfaceRate{
+			{Name: "eth0", Rx: metric.Of(eth), Tx: metric.Of(0)}, {Name: "wlan0", Rx: metric.Of(rx), Tx: metric.Of(0)}}}
+	}
+	hist := []engine.SystemSample{at(0, 0, 9e9), at(10, 500, 0), at(11, 700, 10)}
+	if got := busiestIface(hist, t0.Add(5*time.Second)); got != "wlan0" {
+		t.Fatalf("busiest = %q, want wlan0 (eth0's burst is outside the window)", got)
+	}
+	if got := busiestIface(hist[:1], t0.Add(5*time.Second)); got != "eth0" {
+		t.Fatalf("no traffic in the window: first interface, got %q", got)
+	}
+	if busiestIface(nil, t0) != "" {
+		t.Fatal("no interfaces: no name")
+	}
+}

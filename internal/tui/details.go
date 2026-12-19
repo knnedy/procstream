@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/knnedy/procstream/internal/collector"
 	"github.com/knnedy/procstream/internal/engine"
 	"github.com/knnedy/procstream/internal/metric"
 	"github.com/knnedy/procstream/internal/tui/draw"
@@ -143,7 +144,14 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 		facts = facts[:max(0, min(len(facts), keysY-y-1))]
 	}
 	for i, f := range facts {
-		m.line(c, x, y+i, w, seg{fmt.Sprintf("%-10s", f[0]), m.st(th.Muted)}, seg{f[1], m.st(th.Sub)})
+		val := m.st(th.Sub)
+		switch f[1] {
+		case "zombie", "stopped", "waiting on disk": // worth noticing: the process is not progressing
+			val = m.bold(th.Time)
+		case "n/a":
+			val = m.st(th.Muted)
+		}
+		m.line(c, x, y+i, w, seg{fmt.Sprintf("%-10s", f[0]), m.st(th.Muted)}, seg{f[1], val})
 	}
 	if nev > 0 {
 		ay := keysY - 1 - nev
@@ -228,6 +236,13 @@ func (m *Model) detailFacts(r row, snap engine.ProcSnapshot, now time.Time) [][2
 			label = "oldest"
 		}
 		out = append(out, [2]string{label, t.Format("15:04:05") + dot + draw.Ago(now.Sub(t))})
+	}
+	if !r.group && len(r.members) > 0 {
+		st := "n/a"
+		if s := r.members[0].State; s != collector.StateUnknown {
+			st = s.String()
+		}
+		out = append(out, [2]string{"state", st})
 	}
 	if !r.group && ppid > 0 {
 		parent := strconv.Itoa(int(ppid))

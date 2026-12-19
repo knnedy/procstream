@@ -180,3 +180,30 @@ func TestLatestIsSafeToRead(t *testing.T) {
 	}
 	<-done
 }
+
+func TestEachInterfaceGetsItsOwnRate(t *testing.T) {
+	a, b := sys(0, 10, 100, 1000), sys(time.Second, 20, 200, 4000)
+	a.Ifaces = []collector.Iface{{Name: "wlan0", Rx: 800, Tx: 10}, {Name: "eth0", Rx: 200}}
+	b.Ifaces = []collector.Iface{{Name: "wlan0", Rx: 3600, Tx: 50}, {Name: "eth0", Rx: 400}, {Name: "usb0", Rx: 9}}
+	e := New(&collector.Fake{Frames: []collector.Frame{{System: a}, {System: b}}}, Config{})
+	ctx := context.Background()
+	e.SampleSystem(ctx)
+	s, _ := e.SampleSystem(ctx)
+	near(t, "wlan0 rx", s.Ifaces[0].Rx, 2800)
+	near(t, "wlan0 tx", s.Ifaces[0].Tx, 40)
+	near(t, "eth0 rx", s.Ifaces[1].Rx, 200)
+	if s.Ifaces[2].Name != "usb0" || s.Ifaces[2].Rx.OK() {
+		t.Fatalf("a new interface has no rate yet, got %+v", s.Ifaces[2])
+	}
+}
+
+func TestStateSurvivesHistory(t *testing.T) {
+	e := New(&collector.Fake{}, Config{})
+	ps := p(3, 3, "stuck", 0)
+	ps.State, ps.Threads = collector.StateDiskWait, 1<<20
+	e.hist.addSnapshot(snapAt(0, ps))
+	got, _ := e.ProcsAt(t0)
+	if got.Procs[0].State != collector.StateDiskWait || got.Procs[0].Threads != 1<<20 {
+		t.Fatalf("stored %+v", got.Procs[0])
+	}
+}
