@@ -20,7 +20,8 @@
      Run samples only what subscribers want; nothing with no subscribers; 5x slower when idle
   9. [x] procctl: safe kill (pid+start time check), Windows terminate
      Linux pins the target with a pidfd before the identity check; macOS/BSD check then kill (tiny race, documented); Windows holds the process handle. Tree uses PPID+start, not killpg
-  10. [ ] CI on linux/macos/windows, bump actions (Node 20 warning)
+  10. [x] CI on linux/macos/windows, bump actions (Node 20 warning)
+      actions bumped to checkout v7, setup-go v7, goreleaser-action v7 (Node 24). Matrix NOT run yet: branch not pushed. Locally: 6 cgo-free targets build, tests compile for darwin+windows
   11. [ ] measure against the 34.7% baseline
 
 ## Step 0 findings (2026-12-19)
@@ -64,7 +65,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 10 (CI matrix linux/macos/windows, bump actions).
+1. Continue Step 1 at item 11 (measure vs the 34.7% / 13.6 MiB baseline).
 
 ## Constraints to remember
 
