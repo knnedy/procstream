@@ -65,6 +65,8 @@ type Model struct {
 	tbl tableState
 
 	termBg         color.Color // the background the terminal reported, nil until it does
+	diag           diagState   // the what's wrong line
+	detailsOpen    bool        // 80x24: the details panel as an overlay (enter opens, esc closes)
 	chart          int         // the big chart: chartCPU, chartMem, chartNet or chartDisk
 	tileY0, tileY1 int         // rows the tiles were drawn on, for the mouse
 }
@@ -135,6 +137,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.moveSel(3)
 		}
 	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseLeft && msg.Y == m.diag.y && msg.Y > 0 {
+			m.selectCulprit() // a click on the what's wrong line, like w
+			return m, nil
+		}
 		if msg.Button == tea.MouseLeft && msg.Y >= m.tileY0 && msg.Y < m.tileY1 && m.w >= 4 {
 			m.chart, m.dirty = min(3, msg.X/(m.w/4)), true // a click on a tile opens its chart
 			return m, nil
@@ -180,6 +186,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	switch k.String() {
 	case "q":
 		return tea.Quit
+	case "w":
+		m.selectCulprit()
 	case "1", "2", "3", "4":
 		m.chart, m.dirty = int(k.String()[0]-'1'), true
 	case "j", "down":
@@ -211,6 +219,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	case "enter", "l", "right":
 		if i := m.selIndex(); i >= 0 && t.rows[i].group {
 			m.toggleOpen(t.rows[i], k.String() == "enter" && t.rows[i].open) // enter toggles; l only opens
+		} else if i >= 0 && k.String() == "enter" && m.size() != Wide {
+			m.detailsOpen = !m.detailsOpen // no room beside the list: details open over it
 		}
 	case "h", "left":
 		if i := m.selIndex(); i >= 0 {
@@ -228,7 +238,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 	case "esc":
-		if t.v.filter != "" {
+		if m.detailsOpen {
+			m.detailsOpen = false
+		} else if t.v.filter != "" {
 			t.v.filter, t.viewMoved = "", true
 		}
 	}

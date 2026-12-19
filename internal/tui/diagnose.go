@@ -1,0 +1,269 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/knnedy/procstream/internal/collector"
+	"github.com/knnedy/procstream/internal/engine"
+	"github.com/knnedy/procstream/internal/tui/draw"
+)
+
+// What's wrong: each condition turns on at its first threshold and off below the second,
+// averaged over the last diagWindow, so the line never flickers.
+const (
+	diagWindow       = 10 * time.Second
+	cpuOn, cpuOff    = 0.75, 0.60
+	memOn, memOff    = 0.90, 0.85
+	swapOn, swapOff  = 0.50, 0.40
+	diskOn, diskOff  = 50 << 20, 30 << 20 // bytes per second, read plus write
+	memUrgent        = 0.95               // memory this full outranks CPU
+	diagMinFamilyCPU = 10.0               // a family below this is not worth naming
+)
+
+type diagKind int
+
+const (
+	diagCPU diagKind = iota
+	diagMem
+	diagDisk
+	numDiag
+)
+
+// diagState is what the line remembers between frames.
+type diagState struct {
+	on      [numDiag]bool
+	since   [numDiag]time.Time
+	culprit collector.Key // what w (or a click on the line) selects; zero when none
+	y       int           // the row the line was drawn on, for the mouse
+}
+
+// family is a process with every descendant that belongs to the same app.
+type family struct {
+	root    engine.ProcSample
+	members int
+	cpu     float64
+	rss     uint64
+	growth  float64
+}
+
+// sessionNames are parents that host unrelated apps: shells, terminals, desktops, service
+// managers. A family stops below them, so "ptyxis" never owns everything typed into it.
+var sessionNames = map[string]bool{
+	"systemd": true, "init": true, "launchd": true, "kthreadd": true, "bwrap": true,
+	"gnome-shell": true, "gnome-session-binary": true, "plasmashell": true, "kwin_wayland": true,
+	"kwin_x11": true, "Xwayland": true, "Xorg": true, "sshd": true, "sshd-session": true, "login": true,
+	"ptyxis": true, "ptyxis-agent": true, "gnome-terminal-server": true, "konsole": true, "kitty": true,
+	"alacritty": true, "wezterm-gui": true, "foot": true, "xterm": true, "tmux: server": true, "tmux": true,
+	"screen": true, "bash": true, "zsh": true, "fish": true, "sh": true, "dash": true, "nu": true,
+	"Terminal": true, "iTerm2": true, "explorer.exe": true, "services.exe": true, "svchost.exe": true,
+	"wininit.exe": true, "winlogon.exe": true, "cmd.exe": true, "powershell.exe": true, "pwsh.exe": true,
+	"WindowsTerminal.exe": true, "OpenConsole.exe": true, "conhost.exe": true,
+}
+
+// families groups processes under their app's top process.
+func families(procs []engine.ProcSample, growth map[collector.Key]float64) map[collector.Key]*family {
+	byPID := make(map[int32]engine.ProcSample, len(procs))
+	for _, p := range procs {
+		byPID[p.Key.PID] = p
+	}
+	rootOf := func(p engine.ProcSample) engine.ProcSample {
+		for range 64 { // a cycle in a stale snapshot must not hang us
+			parent, ok := byPID[p.PPID]
+			if !ok || parent.Key.PID <= 1 || parent.UID != p.UID || sessionNames[parent.Name] {
+				break
+			}
+			p = parent
+		}
+		return p
+	}
+	out := map[collector.Key]*family{}
+	for _, p := range procs {
+		r := rootOf(p)
+		f := out[r.Key]
+		if f == nil {
+			f = &family{root: r}
+			out[r.Key] = f
+		}
+		f.members++
+		f.cpu += p.CPU.Or(0)
+		f.rss += p.RSS
+		f.growth += growth[p.Key]
+	}
+	return out
+}
+
+func top(fs map[collector.Key]*family, by func(*family) float64) *family {
+	var best *family
+	for _, f := range fs {
+		if best == nil || by(f) > by(best) || (by(f) == by(best) && f.root.Key.PID < best.root.Key.PID) {
+			best = f
+		}
+	}
+	return best
+}
+
+// recent averages f over the samples in the last diagWindow.
+func recent(hist []engine.SystemSample, now time.Time, f func(engine.SystemSample) (float64, bool)) (float64, bool) {
+	sum, n := 0.0, 0
+	for _, s := range hist {
+		if now.Sub(s.At) <= diagWindow {
+			if v, ok := f(s); ok {
+				sum += v
+				n++
+			}
+		}
+	}
+	if n == 0 {
+		return 0, false
+	}
+	return sum / float64(n), true
+}
+
+// hysteresis turns a condition on at on and off below off, remembering since when.
+func (d *diagState) hysteresis(k diagKind, v float64, ok bool, on, off float64, now time.Time) {
+	was := d.on[k]
+	d.on[k] = ok && (v >= on || (was && v >= off))
+	if d.on[k] && !was {
+		d.since[k] = now
+	}
+}
+
+// diagnose updates the line's state and returns its tag and sentence; an empty tag means
+// all is well and the sentence is the calm summary.
+func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, procs []engine.ProcSample) (string, []seg) {
+	th, d, now := m.th, &m.diag, s.At
+	cpu, cpuOK := recent(hist, now, func(h engine.SystemSample) (float64, bool) { return h.CPU.Get() })
+	mem, memOK := recent(hist, now, func(h engine.SystemSample) (float64, bool) { return share(h.MemUsed, h.MemTotal).Get() })
+	disk, diskOK := recent(hist, now, func(h engine.SystemSample) (float64, bool) {
+		r, ok1 := h.DiskRead.Get()
+		w, ok2 := h.DiskWrite.Get()
+		return r + w, ok1 && ok2
+	})
+	swap, swapOK := share(s.SwapUsed, s.SwapTotal).Get()
+	d.hysteresis(diagCPU, cpu, cpuOK, cpuOn, cpuOff, now)
+	d.hysteresis(diagDisk, disk, diskOK, diskOn, diskOff, now)
+	wasMem := d.on[diagMem]
+	d.hysteresis(diagMem, mem, memOK, memOn, memOff, now)
+	if swapOK && (swap >= swapOn || (wasMem && swap >= swapOff)) && !d.on[diagMem] {
+		d.on[diagMem], d.since[diagMem] = true, now
+	}
+
+	fams := families(procs, m.tbl.v.growth)
+	cores := float64(max(1, len(s.Cores)))
+	d.culprit = collector.Key{}
+	dot := " " + th.Glyph.Dot + " "
+	muted := m.st(th.Muted)
+	order := []diagKind{diagCPU, diagMem, diagDisk}
+	if memOK && mem >= memUrgent {
+		order = []diagKind{diagMem, diagCPU, diagDisk}
+	}
+	for _, k := range order {
+		if !d.on[k] {
+			continue
+		}
+		switch k {
+		case diagCPU:
+			f := top(fams, func(f *family) float64 { return f.cpu })
+			if f == nil || f.cpu < diagMinFamilyCPU {
+				return "CPU", []seg{{fmt.Sprintf("the CPU is %.0f%% busy, spread over many processes", cpu*100), m.st(th.Sub)}}
+			}
+			d.culprit = f.root.Key
+			out := append(m.familyName(f), seg{" is using ", m.st(th.Sub)},
+				seg{fmt.Sprintf("%.1f of %.0f cores", f.cpu/100, cores), m.bold(th.CPU(min(1, f.cpu/100/cores)))})
+			if f.root.Key.Start > 0 {
+				out = append(out, seg{dot + "started " + draw.Ago(now.Sub(time.UnixMilli(f.root.Key.Start))), muted})
+			}
+			return "CPU", out
+		case diagMem:
+			full := seg{dot + fmt.Sprintf("memory %.0f%% full", mem*100), muted}
+			if swapOK && swap >= swapOff {
+				full.text += fmt.Sprintf(dot+"swap %.0f%%", swap*100)
+			}
+			if f := top(fams, func(f *family) float64 { return f.growth }); f != nil && f.growth > 0 {
+				d.culprit = f.root.Key
+				return "MEM", append(m.familyName(f), seg{" grew ", m.st(th.Sub)},
+					seg{"+" + draw.Bytes(f.growth) + " in 10 min", m.bold(th.Mem)}, seg{" and is still climbing", m.st(th.Sub)}, full)
+			}
+			f := top(fams, func(f *family) float64 { return float64(f.rss) })
+			if f == nil {
+				return "MEM", []seg{{strings.TrimPrefix(full.text, dot), m.st(th.Sub)}}
+			}
+			d.culprit = f.root.Key
+			return "MEM", append(m.familyName(f), seg{" holds ", m.st(th.Sub)}, seg{draw.Bytes(float64(f.rss)), m.bold(th.Mem)}, full)
+		case diagDisk:
+			r, w := s.DiskRead.Or(0), s.DiskWrite.Or(0)
+			verb, rate := "reading", r
+			if w > r {
+				verb, rate = "writing", w
+			}
+			return "DISK", []seg{{"the disk is busy " + verb + " ", m.st(th.Sub)}, {draw.Bytes(rate) + "/s", m.bold(th.Disk)},
+				{dot + "for " + strings.TrimSuffix(draw.Ago(now.Sub(d.since[k])), " ago"), muted}}
+		}
+	}
+	quiet := []seg{{"all quiet", muted}}
+	if f := top(fams, func(f *family) float64 { return f.cpu }); f != nil && f.cpu >= 1 {
+		quiet = append(quiet, seg{dot + "busiest: " + f.root.Name + fmt.Sprintf(" at %.1f of %.0f cores", f.cpu/100, cores), muted})
+	}
+	return "", quiet
+}
+
+// familyName is "cargo (7 processes)" or just "rustc".
+func (m *Model) familyName(f *family) []seg {
+	out := []seg{{f.root.Name, m.bold(m.th.FG)}}
+	if f.members > 1 {
+		out = append(out, seg{fmt.Sprintf(" (%d processes)", f.members), m.st(m.th.Muted)})
+	}
+	return out
+}
+
+// drawDiagnosis draws the what's wrong line on row y.
+func (m *Model) drawDiagnosis(c *draw.Canvas, y int, s engine.SystemSample, hist []engine.SystemSample) {
+	th := m.th
+	m.diag.y = y
+	tag, text := m.diagnose(s, hist, m.eng.LatestProcs().Procs)
+	x := 1
+	if tag != "" {
+		up := "▲"
+		if !th.Glyph.Unicode {
+			up = "!"
+		}
+		x = m.line(c, x, y, 10, seg{fmt.Sprintf(" %s %-4s ", up, tag), draw.Style{FG: th.Time, Attr: draw.Bold | draw.Reverse}}) + 1
+	}
+	limit := m.w - 2
+	if m.diag.culprit != (collector.Key{}) {
+		kw := draw.KeycapWidth("w", "show")
+		draw.Keycap(c, m.w-1-kw, y, m.w-1, "w", "show", th)
+		limit = m.w - 1 - kw - 2
+	}
+	m.line(c, x, y, limit-x, text...)
+}
+
+// selectCulprit moves the selection to the row holding the line's culprit.
+func (m *Model) selectCulprit() {
+	k, t := m.diag.culprit, &m.tbl
+	if k == (collector.Key{}) {
+		return
+	}
+	pick := func(ok func(row) bool) bool {
+		for _, r := range t.rows {
+			if ok(r) {
+				t.sel, t.picked, m.dirty = r.id, true, true
+				return true
+			}
+		}
+		return false
+	}
+	if pick(func(r row) bool { return !r.group && r.key == k }) {
+		return // its own row
+	}
+	pick(func(r row) bool { // else the closed group holding it
+		for _, p := range r.members {
+			if p.Key == k {
+				return true
+			}
+		}
+		return false
+	})
+}

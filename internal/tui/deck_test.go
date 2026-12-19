@@ -175,3 +175,22 @@ func TestBusiestInterfaceIsNamed(t *testing.T) {
 		t.Fatal("no interfaces: no name")
 	}
 }
+
+func TestEnterOpensDetailsOverTheSmallScreen(t *testing.T) {
+	m := tableModel(sample)
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	for i, r := range m.tbl.rows {
+		if !r.group {
+			m.tbl.sel, m.tbl.picked = m.tbl.rows[i].id, true
+			break
+		}
+	}
+	press(m, "enter")
+	if !m.detailsOpen || !strings.Contains(content(m), "esc  close") {
+		t.Fatal("enter on a process opens details at 80x24")
+	}
+	press(m, "esc")
+	if m.detailsOpen {
+		t.Fatal("esc closes the details overlay")
+	}
+}

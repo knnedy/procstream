@@ -186,9 +186,10 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	hist := m.eng.SystemHistory(now.Add(-historySpan), now)
 
 	m.drawHeader(c, l, sys)
-	y := 1
+	m.refreshRows(m.eng.LatestProcs().Procs, time.Now()) // the diagnosis reads leak watch from the rows' view
+	m.drawDiagnosis(c, 1, sys, hist)
+	y := 2
 	if l.size == Wide {
-		y = 2 // row 1 is kept for the what's wrong line
 		m.drawTiles(c, y, tilesWide, sys, hist, now)
 		y += tilesWide
 		hero := heroHeight(m.h)
@@ -198,7 +199,6 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 		m.drawCompactTiles(c, y, sys, hist, now)
 		y += tilesCompact
 	}
-	m.refreshRows(m.eng.LatestProcs().Procs, time.Now())
 	body := draw.Rect{X: 0, Y: y, W: m.w, H: m.h - 2 - y}
 	if l.size == Wide {
 		dw := detailsWidth(m.w)
@@ -208,6 +208,12 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawTable(c, body, l)
 	m.drawHistoryBar(c, m.h-2, hist, now)
 	m.drawKeys(c, l)
+	if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
+		draw.Dim(c, draw.Rect{X: 0, Y: 0, W: m.w, H: m.h - 1}, m.th)
+		r := draw.Rect{X: 4, Y: 2, W: m.w - 8, H: m.h - 4}
+		c.Clear(r)
+		m.drawDetails(c, r)
+	}
 }
 
 func (m *Model) drawHeader(c *draw.Canvas, l layout, s engine.SystemSample) {
@@ -794,7 +800,10 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		enter = "⏎"
 	}
 	// Only keys that work today; kill, rewind, commands and help join as they are built.
-	pairs := [][2]string{{"/", "filter"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}}
+	pairs := [][2]string{{"/", "filter"}, {enter, "details"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}}
+	if m.detailsOpen && l.size != Wide {
+		pairs = [][2]string{{"esc", "close"}, {"j", "next"}, {"k", "previous"}}
+	}
 	var right []seg
 	if l.size == Wide {
 		pairs = [][2]string{{"1-4", "chart"}, {"/", "filter"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}

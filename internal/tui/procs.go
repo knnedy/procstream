@@ -21,15 +21,18 @@ const (
 	byName
 	byUser
 	byThreads
+	byGrowth // leak watch: steadiest memory growth first
 	numSortCols
 )
 
 func (s sortCol) title() string {
-	return [...]string{"CPU%", "MEM", "PID", "NAME", "USER", "THR"}[s]
+	return [...]string{"CPU%", "MEM", "PID", "NAME", "USER", "THR", "↗MEM"}[s]
 }
 
 // descByDefault: numbers sort biggest first, text A to Z.
-func (s sortCol) descByDefault() bool { return s == byCPU || s == byMem || s == byThreads }
+func (s sortCol) descByDefault() bool {
+	return s == byCPU || s == byMem || s == byThreads || s == byGrowth
+}
 
 // view is how the user has arranged the table.
 type view struct {
@@ -38,8 +41,9 @@ type view struct {
 	sort     sortCol
 	desc     bool
 	filter   string
-	expanded map[string]bool // group ids opened with enter
-	me       string          // current user, for the "other user" colour
+	expanded map[string]bool           // group ids opened with enter
+	me       string                    // current user, for the "other user" colour
+	growth   map[collector.Key]float64 // leak watch: bytes per 10 min for steady growers
 	glyph    theme.Glyphs
 }
 
@@ -120,6 +124,15 @@ func matches(p engine.ProcSample, f string) bool {
 		strings.Contains(strings.ToLower(p.User), f)
 }
 
+// growthOf is a row's leak-watch growth (a group sums its members), 0 when steady.
+func (v view) growthOf(r row) float64 {
+	g := 0.0
+	for _, p := range r.members {
+		g += v.growth[p.Key]
+	}
+	return g
+}
+
 // less orders rows by the view's sort; ties fall back to CPU, then PID, so order is stable.
 func (v view) less(a, b row) bool {
 	cmp := 0
@@ -136,6 +149,8 @@ func (v view) less(a, b row) bool {
 		cmp = strings.Compare(a.user, b.user)
 	case byThreads:
 		cmp = int(a.threads) - int(b.threads)
+	case byGrowth:
+		cmp = compareF(v.growthOf(a), v.growthOf(b))
 	}
 	if cmp == 0 {
 		if c := compareF(a.cpu, b.cpu); c != 0 {

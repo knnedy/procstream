@@ -103,6 +103,10 @@ type Engine struct {
 	hist  *history
 
 	subs subs
+
+	growthMu sync.Mutex // leak watch is recomputed at most every growthEvery
+	growth   map[collector.Key]float64
+	growthAt time.Time
 }
 
 type procPrev struct {

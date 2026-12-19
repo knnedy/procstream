@@ -89,6 +89,15 @@ func TestShot(t *testing.T) {
 			press(m, "j")
 		}, nil},
 		{"deck", 150, 37, nil, nil}, // a maximized laptop terminal
+		{"details", 80, 24, func(m *Model) {
+			for _, r := range m.tbl.rows {
+				if !r.group {
+					m.tbl.sel, m.tbl.picked = r.id, true
+					break
+				}
+			}
+			press(m, "enter")
+		}, nil},
 		{"light", 150, 37, nil, themed(theme.New(theme.Light, theme.TrueColor, true).WithBackground(color.White))},
 		{"c16", 150, 37, nil, themed(theme.New(theme.Dark, theme.ANSI16, true))},
 		{"nocolor", 150, 37, nil, themed(theme.New(theme.Dark, theme.NoColor, false))},

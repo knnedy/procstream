@@ -87,7 +87,10 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
    or the amber rewind badge `◀ 14:03:12 · 24 min ago` with `esc live`.
 2. **What's wrong line (1 row, only when something is):** amber tag (`▲ CPU`, `▲ MEM`, `▲ DISK`,
    `▲ SWAP`) and one sentence naming the cause, e.g. "cargo (7 processes) is using 3.7 of 4 cores".
-   `enter` on it selects the culprit. When all is well the row reads "all quiet" in `muted`.
+   `w` (or a click on the line) selects the culprit. When all is well the row reads "all quiet" in
+   `muted`, with the busiest app. A family is a process and its descendants, stopping below shells,
+   terminals and desktops, and never crossing users. Thresholds (10 s average, on/off so it never
+   flickers): CPU 75/60%, memory 90/85% (95% outranks CPU), swap 50/40%, disk 50/30 MiB/s.
 3. **Tiles (8 rows):** four equal panels titled `1 CPU`, `2 MEMORY`, `3 NETWORK`, `4 DISK`.
    - Big number (CPU %, memory used, download rate, disk read rate) in the metric's colour, unit beside it.
    - Two facts at the right: CPU top core and frequency; memory total and swap; upload and interface;
@@ -107,7 +110,7 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
 
 ### Compact
 
-Header; four tiles of 20 columns showing value, one fact and a sparkline; the process panel
+Header; the what's wrong line; four tiles of 20 columns showing value, one fact and a sparkline; the process panel
 (PID, NAME, USER, MEM, CPU%, last 2 min); history bar; keys. No big chart; `enter` opens details as an overlay.
 
 ### Process panel
@@ -122,8 +125,9 @@ Header; four tiles of 20 columns showing value, one fact and a sparkline; the pr
 - **User:** root and other users in `time`, as a reminder that kill asks first.
 - **LAST 2 MIN:** that process's CPU on a square-root scale, in one colour per row (its current load's).
 - **Selection:** follows the process (pid + start time), never the row index.
-- **Leak watch:** a process whose memory grew steadily shows `↗ +420 MiB/10m` in `time` after MEM;
-  sort `growing` orders by that trend.
+- **Leak watch:** a process whose memory grew steadily over 10 minutes (watched 5+ min, +64 MiB or
+  more, rising in every third of the span) shows `↗ +420 MiB/10m` in `time` at the start of COMMAND
+  (after the name in compact); the `s` cycle includes growing (`↗MEM`).
 - **Exited processes:** stay 2 s, muted, marked `exited`. In rewind, processes that have since died are
   marked `gone now` in `time`.
 
@@ -180,7 +184,8 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 | `/` | filter |
 | `s` `S` | sort column / reverse |
 | `a` / `t` | group by app / tree |
-| `enter` | open group, select culprit, details (compact) |
+| `enter` | open group; details overlay (compact) |
+| `w` | select the culprit named by the what's wrong line |
 | `space` | tag process |
 | `x` / `K` / `r` | kill / signal / renice |
 | `f` | follow the selected process |

@@ -140,6 +140,15 @@ func (c *Canvas) TextRight(x, y, w int, s string, st Style, ellipsis string) {
 }
 
 // Fill paints every cell in r with ch and st.
+// Clear blanks r to the terminal's own background, for an overlay drawn over the screen.
+func (c *Canvas) Clear(r Rect) {
+	for y := max(0, r.Y); y < min(c.H, r.Y+r.H); y++ {
+		for x := max(0, r.X); x < min(c.W, r.X+r.W); x++ {
+			c.cells[y*c.W+x] = Cell{Ch: " "}
+		}
+	}
+}
+
 func (c *Canvas) Fill(r Rect, ch string, st Style) {
 	for y := r.Y; y < r.Y+r.H; y++ {
 		for x := r.X; x < r.X+r.W; x++ {

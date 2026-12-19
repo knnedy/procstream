@@ -49,6 +49,18 @@ func addInto(a, b []float64) {
 	}
 }
 
+// detailSeries is memberSeries for a sparkline of w cells: never finer than one sample per
+// cell (which would leave every other cell empty), stretched back to w.
+func (m *Model) detailSeries(r row, w int, now time.Time, read func(engine.ProcSample) []engine.Point) []float64 {
+	cells := min(w, int(procSpan/procEvery))
+	vals := m.memberSeries(r, cells, now, read)
+	out := make([]float64, w)
+	for i := range out {
+		out[i] = vals[i*cells/w]
+	}
+	return out
+}
+
 // memberSeries is the summed history of a row's processes, one value per cell.
 func (m *Model) memberSeries(r row, cells int, now time.Time, read func(engine.ProcSample) []engine.Point) []float64 {
 	sum := make([]float64, cells)
@@ -106,7 +118,7 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 	y += 3
 
 	// CPU and memory, each a value, a fact and a sparkline.
-	cpu := m.memberSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
+	cpu := m.detailSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
 		return m.eng.ProcCPU(p.Key, now.Add(-procSpan), now)
 	})
 	cpuVal := "n/a"
@@ -114,20 +126,22 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 		cpuVal = draw.CorePercent(metric.Of(cur.cpu))
 	}
 	cpuCol := th.CPU(min(1, nz(cur.cpu)/100))
-	m.metricLine(c, x, y, w, "CPU", seg{cpuVal, m.bold(cpuCol)}, coresFact(cur.cpu))
+	m.metricLine(c, x, y, w, "CPU", seg{cpuVal, m.bold(cpuCol)}, seg{coresFact(cur.cpu), m.st(th.Muted)})
 	m.detailSpark(c, x, y+1, w, cpu, func(v float64) float64 { return sparkLevel(v) }, cpuCol)
 	y += 3
 
-	mem := m.memberSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
+	mem := m.detailSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
 		return m.eng.ProcRSS(p.Key, now.Add(-procSpan), now)
 	})
-	memFact := ""
-	if !cur.group {
+	memFact := seg{"", m.st(th.Muted)}
+	if g := m.tbl.v.growthOf(cur); g > 0 {
+		memFact = seg{"grew +" + draw.Bytes(g) + " in 10 min", m.bold(th.Time)}
+	} else if !cur.group {
 		if _, pk, ok := m.eng.Peak(cur.key); ok {
-			memFact = "peak " + draw.Bytes(float64(pk))
+			memFact.text = "peak " + draw.Bytes(float64(pk))
 		}
 	} else if t, ok := m.eng.LatestSystem().MemTotal.Get(); ok && t > 0 {
-		memFact = fmt.Sprintf("%.1f%% of memory", float64(cur.rss)/t*100)
+		memFact.text = fmt.Sprintf("%.1f%% of memory", float64(cur.rss)/t*100)
 	}
 	top := math.Max(peak(mem), 1)
 	m.metricLine(c, x, y, w, "MEM", seg{draw.Bytes(float64(cur.rss)), m.bold(th.Mem)}, memFact)
@@ -170,11 +184,10 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 }
 
 // metricLine is "CPU  98.0%      one full core".
-func (m *Model) metricLine(c *draw.Canvas, x, y, w int, label string, val seg, fact string) {
-	th := m.th
-	m.line(c, x, y, 5, seg{label, m.st(th.Muted)})
+func (m *Model) metricLine(c *draw.Canvas, x, y, w int, label string, val, fact seg) {
+	m.line(c, x, y, 5, seg{label, m.st(m.th.Muted)})
 	m.line(c, x+5, y, 11, val)
-	m.line(c, x+16, y, w-16, seg{fact, m.st(th.Muted)})
+	m.line(c, x+16, y, w-16, fact)
 }
 
 // detailSpark draws a sparkline with faint dots where the process was not yet running.

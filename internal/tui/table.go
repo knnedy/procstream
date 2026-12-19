@@ -94,8 +94,22 @@ func (m *Model) columns(l layout, width int) []column {
 		if c == "" {
 			c = "[" + r.name + "]" // kernel threads, and processes we may not read
 		}
-		return []seg{{c, m.st(th.Sub)}}
+		s := []seg{{c, m.st(th.Sub)}}
+		if g := m.tbl.v.growthOf(r); g > 0 { // leak watch leads the command, where it is read first
+			s = append([]seg{{m.growthBadge(g) + "  ", m.bold(th.Time)}}, s...)
+		}
+		return s
 	}}
+	if l.size != Wide { // no command column: the badge follows the name
+		base := name.cell
+		name.cell = func(r row) []seg {
+			s := base(r)
+			if m.tbl.v.growthOf(r) > 0 {
+				s = append(s, seg{" " + m.growthArrow(), m.bold(th.Time)})
+			}
+			return s
+		}
+	}
 	cols := []column{pid, name, usr, mem, cpu, hist}
 	flex := 1 // NAME takes the slack in compact; COMMAND does in wide
 	if l.size == Wide {
@@ -126,6 +140,18 @@ func (m *Model) columns(l layout, width int) []column {
 	return cols
 }
 
+// growthBadge is leak watch's mark: "↗ +420 MiB/10m".
+func (m *Model) growthBadge(g float64) string {
+	return m.growthArrow() + " +" + draw.Bytes(g) + "/10m"
+}
+
+func (m *Model) growthArrow() string {
+	if m.th.Glyph.Unicode {
+		return "↗"
+	}
+	return "^"
+}
+
 // colGap is the space after column i: one, or two before the history and the command.
 func colGap(cols []column, i int) int {
 	if i+1 < len(cols) && (cols[i+1].cell == nil || cols[i+1].title == "COMMAND") {
@@ -150,6 +176,9 @@ func (m *Model) cpuColor(v float64) color.Color {
 func (m *Model) refreshRows(procs []engine.ProcSample, now time.Time) []row {
 	t := &m.tbl
 	t.v.glyph = m.th.Glyph
+	if len(procs) > 0 {
+		t.v.growth = m.eng.Growth(m.eng.LatestProcs().At)
+	}
 	rows := buildRows(procs, t.v)
 	idx := indexOf(rows, t.sel)
 	switch {
@@ -267,6 +296,9 @@ func (m *Model) drawTable(c *draw.Canvas, r draw.Rect, l layout) {
 		title, st := col.title, m.st(th.Muted)
 		if col.cell == nil {
 			title = "LAST 2 MIN"
+		}
+		if title == "MEM" && t.v.sort == byGrowth {
+			title = byGrowth.title()
 		}
 		if title != "" && title == t.v.sort.title() {
 			arrow := th.Glyph.SortAsc
