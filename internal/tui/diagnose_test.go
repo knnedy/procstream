@@ -133,6 +133,9 @@ func TestHotCPUJoinsTheCPULineOrStandsAlone(t *testing.T) {
 }
 
 func TestBusyDiskNamesWhoIsDoingIt(t *testing.T) {
+	was := ioIsDisk
+	ioIsDisk = true // as on Linux and macOS, whatever this test runs on
+	defer func() { ioIsDisk = was }()
 	m := testModel()
 	mib := float64(1 << 20)
 	procs := []engine.ProcSample{
@@ -165,7 +168,6 @@ func TestBusyDiskNamesWhoIsDoingIt(t *testing.T) {
 	}
 
 	ioIsDisk = false // Windows: a process's I/O includes its network, so it cannot be blamed for the disk
-	defer func() { ioIsDisk = true }()
 	m.diag = diagState{}
 	tag, segs = m.diagnose(hist[len(hist)-1], hist, procs)
 	if got := text(segs); tag != "DISK" || strings.Contains(got, "rsync") {
