@@ -1,5 +1,9 @@
 # ProcStream
 
+[![ci](https://github.com/knnedy/procstream/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/knnedy/procstream/actions/workflows/ci.yaml)
+[![release](https://img.shields.io/github/v/release/knnedy/procstream)](https://github.com/knnedy/procstream/releases/latest)
+[![license](https://img.shields.io/github/license/knnedy/procstream)](LICENSE)
+
 A terminal system monitor that can **rewind**. It keeps the last 30 minutes in memory, so when
 your laptop was slow a minute ago you can go back and see what did it.
 
