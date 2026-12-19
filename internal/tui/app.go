@@ -37,6 +37,7 @@ type Options struct {
 // Demo stands in for the machine in procstream --demo, so no action reaches a real process.
 type Demo interface {
 	User() string
+	UID() int32                // the demo user's, so risk is judged as the demo's user, not this machine's
 	Kill(keys []collector.Key) // the demo processes exit
 	Inspect(ctx context.Context, k collector.Key) collector.Inspection
 	PortOwners(ctx context.Context, port uint32) ([]int32, bool, error)
@@ -145,6 +146,7 @@ type Model struct {
 	help       *helpState   // the open help screen
 	palette    *paletteState
 	portOwners func(context.Context, uint32) ([]int32, bool, error)
+	assess     func(procctl.Target) procctl.Risk // whose a process is, for the typed "yes"
 	inspect    func(context.Context, collector.Key) collector.Inspection
 	ports      portCache // the selected process's listening ports, for details
 	clip       func(string) (string, error)
@@ -157,7 +159,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true, eases: map[string]*easer{}, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect, portOwners: collector.PortOwners,
+		canvas:    draw.New(0, 0), dirty: true, eases: map[string]*easer{}, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect, portOwners: collector.PortOwners, assess: procctl.Assess,
 	}
 	if d := opts.Demo; d != nil {
 		m.useDemo(d)
@@ -183,6 +185,11 @@ func (m *Model) useDemo(d Demo) {
 	m.acts.priorityOf = func(k collector.Key) (int, error) { return nice[k], nil }
 	m.acts.setPriority = func(k collector.Key, v int) error { nice[k] = v; return nil }
 	m.inspect, m.portOwners = d.Inspect, d.PortOwners
+	m.assess = func(t procctl.Target) procctl.Risk {
+		r := procctl.Assess(t)
+		r.OtherUser = t.UID != d.UID()
+		return r
+	}
 }
 
 func (m *Model) waitUpdate() tea.Cmd {

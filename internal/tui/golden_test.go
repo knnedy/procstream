@@ -51,7 +51,8 @@ func fakeScreen(t *testing.T, w, h int, th theme.Theme, act func(m *Model)) stri
 	time.Local, userName = time.UTC, "dev"
 	t.Cleanup(func() { time.Local, userName = local, user })
 	m := New(fake.eng, fake.static, nil, th, Options{NoMotion: true})
-	m.inspect = fake.laptop.Inspect
+	m.useDemo(fake.laptop) // judged as the demo's user, whoever runs the tests
+	m.opts.Demo = nil      // but drawn as the normal app: no badge
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	m.View() // build rows, as the first frame does
 	if act != nil {
@@ -173,6 +174,12 @@ func TestDemoNeverTouchesThisMachine(t *testing.T) {
 	m := New(eng, static, nil, testModel().th, Options{NoMotion: true, Demo: l})
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 48})
 	m.View()
+	pick(m, "firefox") // the demo user's own: y kills it, whatever this machine's user is
+	press(m, "x")
+	if strings.Contains(content(m), "type yes") {
+		t.Fatal("the demo judges whose a process is as the demo's user")
+	}
+	press(m, "esc")
 	pick(m, "fwupd") // root's, PID 2965: risky, so it asks for a typed yes
 	press(m, "x", "y", "e", "s")
 	run(m, m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter}))

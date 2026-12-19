@@ -95,7 +95,7 @@ func (m *Model) pickTargets() *killState {
 			continue
 		}
 		k.targets = append(k.targets, p)
-		risk := procctl.Assess(procctl.Target{Key: p.Key, PPID: p.PPID, Name: p.Name, UID: p.UID, User: p.User})
+		risk := m.assess(procctl.Target{Key: p.Key, PPID: p.PPID, Name: p.Name, UID: p.UID, User: p.User})
 		if risk.Dangerous() {
 			owner := p.User
 			if owner == "" {

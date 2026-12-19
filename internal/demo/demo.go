@@ -137,8 +137,10 @@ func (l *Laptop) now() time.Time {
 	return l.virt
 }
 
-// User is who the demo is logged in as.
+// User is who the demo is logged in as, and UID their user ID.
 func (l *Laptop) User() string { return "dev" }
+
+func (l *Laptop) UID() int32 { return 1000 }
 
 func (l *Laptop) Static(context.Context) (collector.Static, error) {
 	return collector.Static{Hostname: "laptop", OS: "linux", Platform: "Linux 6.17", Kernel: "6.17.0",
