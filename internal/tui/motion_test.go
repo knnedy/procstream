@@ -1,9 +1,13 @@
 package tui
 
 import (
+	"context"
 	"math"
 	"testing"
 	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 func TestEaseMovesOutFastAndSettles(t *testing.T) {
@@ -60,5 +64,36 @@ func TestFrameClockStopsWhenNothingMoves(t *testing.T) {
 	m.animating = false
 	if m.onFrame() != nil {
 		t.Fatal("stops once everything settled")
+	}
+}
+
+// TestMotionFramesMatchAFullRedraw: a motion frame redraws only the tiles and core bars, and
+// must leave exactly the screen a full redraw at that moment would.
+func TestMotionFramesMatchAFullRedraw(t *testing.T) {
+	for _, size := range [][2]int{{160, 48}, {80, 24}} {
+		_, eng, static := playDemo()
+		m := New(eng, static, nil, testModel().th, Options{})
+		m.Update(tea.WindowSizeMsg{Width: size[0], Height: size[1]})
+		m.frameAt = time.Now()
+		m.render() // what the eased values start from
+		eng.SampleSystem(context.Background())
+		eng.SampleProcs(context.Background())
+		start := time.Now()
+		m.frameAt = start
+		m.render()
+		if !m.animating || !m.redraw.ok {
+			t.Fatalf("%v: a new sample starts motion (%v) on an uncovered screen (%v)", size, m.animating, m.redraw.ok)
+		}
+		m.frameAt = start.Add(easeFor / 3)
+		moving := m.renderMoving()
+		full := m.render()
+		if moving != full {
+			t.Fatalf("%v: the motion frame differs from a full redraw:\n%s", size, firstDiff(ansi.Strip(full), ansi.Strip(moving)))
+		}
+		press(m, "?")
+		m.render()
+		if m.redraw.ok {
+			t.Fatal("with help open a motion frame must redraw everything")
+		}
 	}
 }

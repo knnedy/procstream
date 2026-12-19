@@ -120,6 +120,9 @@ type Model struct {
 
 	termBg         color.Color // the background the terminal reported, nil until it does
 	diag           diagState   // the what's wrong line
+	diagMemo       diagMemo
+	frameOnly      bool        // this render is a motion frame and nothing else changed
+	redraw         movingParts // where the eased parts were drawn, for motion frames
 	detailsOpen    bool        // 80x24: the details panel as an overlay (enter opens, esc closes)
 	chart          int         // the big chart: chartCPU, chartMem, chartNet or chartDisk
 	tileY0, tileY1 int         // rows the tiles were drawn on, for the mouse
@@ -201,6 +204,11 @@ func (m *Model) Init() tea.Cmd {
 }
 
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, ok := msg.(frameMsg); ok {
+		m.frameOnly = !m.dirty || m.frameOnly // nothing else changed: only the eased parts move
+	} else {
+		m.frameOnly = false
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h, m.dirty = msg.Width, msg.Height, true
@@ -477,8 +485,12 @@ func depthOf(p colorprofile.Profile) theme.Depth {
 func (m *Model) View() tea.View {
 	if m.dirty {
 		m.frameAt, m.animating = time.Now(), false
-		m.view = m.render()
-		m.dirty = false
+		if m.frameOnly && m.redraw.ok {
+			m.view = m.renderMoving()
+		} else {
+			m.view = m.render()
+		}
+		m.dirty, m.frameOnly = false, false
 	}
 	v := tea.NewView(m.view)
 	v.AltScreen = true
@@ -498,6 +510,7 @@ func (m *Model) View() tea.View {
 func (m *Model) render() string {
 	c := m.canvas
 	c.Reset(m.w, m.h)
+	m.redraw.ok = false
 	if m.w == 0 || m.h == 0 {
 		return ""
 	}

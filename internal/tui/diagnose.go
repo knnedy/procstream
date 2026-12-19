@@ -8,6 +8,7 @@ import (
 
 	"github.com/knnedy/procstream/internal/collector"
 	"github.com/knnedy/procstream/internal/engine"
+	"github.com/knnedy/procstream/internal/theme"
 	"github.com/knnedy/procstream/internal/tui/draw"
 )
 
@@ -38,6 +39,23 @@ const (
 )
 
 // diagState is what the line remembers between frames.
+// diagKey is what the line depends on; diagMemo keeps the last line drawn for it.
+type diagKey struct {
+	sys, procs time.Time
+	rewind     bool
+	mode       theme.Mode
+	depth      theme.Depth
+	unicode    bool
+}
+
+type diagMemo struct {
+	key     diagKey
+	tag     string
+	text    []seg
+	culprit collector.Key
+	ok      bool
+}
+
 type diagState struct {
 	on      [numDiag]bool
 	since   [numDiag]time.Time
@@ -263,15 +281,21 @@ func (m *Model) familyName(f *family) []seg {
 func (m *Model) drawDiagnosis(c *draw.Canvas, y int, s engine.SystemSample, hist []engine.SystemSample) {
 	th := m.th
 	m.diag.y = y
-	var keep diagState
-	if m.mo.rewind { // the cursor's moment has no past frames: judge it fresh, keep live state
-		keep, m.diag = m.diag, diagState{y: y}
+	key := diagKey{s.At, m.mo.procs.At, m.mo.rewind, m.th.Mode, m.th.Depth, m.th.Glyph.Unicode}
+	tag, text := m.diagMemo.tag, m.diagMemo.text
+	if m.diagMemo.key != key || !m.diagMemo.ok { // same samples, same line: motion frames reuse it
+		var keep diagState
+		if m.mo.rewind { // the cursor's moment has no past frames: judge it fresh, keep live state
+			keep, m.diag = m.diag, diagState{y: y}
+		}
+		tag, text = m.diagnose(s, hist, m.mo.procs.Procs)
+		if m.mo.rewind {
+			keep.culprit = m.diag.culprit // w selects what the cursor's moment blames
+			m.diag = keep
+		}
+		m.diagMemo = diagMemo{key, tag, text, m.diag.culprit, true}
 	}
-	tag, text := m.diagnose(s, hist, m.mo.procs.Procs)
-	if m.mo.rewind {
-		keep.culprit = m.diag.culprit // w selects what the cursor's moment blames
-		m.diag = keep
-	}
+	m.diag.culprit = m.diagMemo.culprit
 	x := 1
 	if tag != "" {
 		up := "▲"

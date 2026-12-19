@@ -211,6 +211,10 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawTable(c, body, l)
 	m.drawHistoryBar(c, m.h-2, hist, m.mo.live)
 	m.drawKeys(c, l)
+	// a motion frame may redraw just the eased parts when nothing covers or dims them
+	m.redraw.ok = m.help == nil && m.palette == nil && m.kill == nil && m.action == nil && m.copy == nil &&
+		m.insp == nil && !m.comparing && !(m.detailsOpen && l.size != Wide) && !m.mo.rewind
+	m.redraw.wide = l.size == Wide
 	if m.help != nil {
 		m.drawHelp(c)
 	} else if m.palette != nil {
@@ -720,8 +724,11 @@ func (m *Model) drawHero(c *draw.Canvas, r draw.Rect, s engine.SystemSample, his
 		lx := max(cx, min(cx+cw-len(label)-5, x-len(label)/2)) // never over "now"
 		c.Text(lx-1, ir.Y+chartH, len(label)+2, " "+label+" ", m.bold(th.Time), "")
 	}
+	m.redraw.bars = draw.Rect{}
 	if gaugeW > 0 {
 		m.drawCoreBars(c, r, bars, ir.X+ir.W-gaugeW+1, ir.Y, chartH)
+		x0 := ir.X + ir.W - gaugeW + 1
+		m.redraw.bars, m.redraw.hero = draw.Rect{X: x0, Y: ir.Y, W: ir.X + ir.W - x0, H: chartH + 1}, r
 	}
 }
 

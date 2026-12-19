@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"github.com/knnedy/procstream/internal/tui/draw"
 	"math"
 	"time"
 
@@ -10,7 +11,7 @@ import (
 
 const (
 	easeFor    = 150 * time.Millisecond
-	frameEvery = time.Second / 30
+	frameEvery = time.Second / 20 // three steps of a 150 ms ease: smooth enough, a third cheaper than 30
 )
 
 // easer moves one displayed value toward its target.
@@ -81,4 +82,30 @@ func (m *Model) easeValue(key string, v metric.Value, minStep float64) metric.Va
 		return v
 	}
 	return metric.Of(m.ease(key, x, minStep))
+}
+
+// movingParts is where the last full render put what motion eases: the tiles and the core
+// bars. ok is false when something covers or dims them, so a frame must redraw everything.
+type movingParts struct {
+	ok, wide   bool
+	tileY      int
+	bars, hero draw.Rect // bars is empty when the big chart shows no core bars
+}
+
+// renderMoving redraws only the tiles and core bars over the last frame, for the moment
+// the last full render showed; everything else on screen is unchanged between samples.
+func (m *Model) renderMoving() string {
+	c, sys, hist, now := m.canvas, m.mo.sys, m.mo.all, m.mo.at
+	if m.redraw.wide {
+		c.Clear(draw.Rect{X: 0, Y: m.tileY0, W: m.w, H: tilesWide})
+		m.drawTiles(c, m.tileY0, tilesWide, sys, hist, now)
+	} else {
+		c.Clear(draw.Rect{X: 0, Y: m.tileY0, W: m.w, H: tilesCompact})
+		m.drawCompactTiles(c, m.tileY0, sys, hist, now)
+	}
+	if b := m.redraw.bars; b.W > 0 {
+		c.Clear(b)
+		m.drawCoreBars(c, m.redraw.hero, m.coreBars(sys), b.X, b.Y, b.H-1)
+	}
+	return c.String()
 }

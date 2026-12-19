@@ -40,6 +40,15 @@ type Rect struct{ X, Y, W, H int }
 type Canvas struct {
 	W, H  int
 	cells []Cell
+	rows  []string // each row's rendered text, kept until a write touches the row
+	dirty []bool
+}
+
+// touch marks rows y0..y1 as changed, so String renders them again.
+func (c *Canvas) touch(y0, y1 int) {
+	for y := max(0, y0); y <= min(c.H-1, y1); y++ {
+		c.dirty[y] = true
+	}
 }
 
 // New returns a blank w x h canvas.
@@ -57,6 +66,10 @@ func (c *Canvas) Reset(w, h int) {
 	} else {
 		c.cells = make([]Cell, n)
 	}
+	if len(c.rows) != c.H {
+		c.rows, c.dirty = make([]string, c.H), make([]bool, c.H)
+	}
+	c.touch(0, c.H-1)
 	for i := range c.cells {
 		c.cells[i] = Cell{Ch: " "}
 	}
@@ -84,6 +97,7 @@ func (c *Canvas) Set(x, y int, ch string, st Style) {
 		st.BG = c.cells[i].BG
 	}
 	c.cells[i] = Cell{Ch: ch, Style: st}
+	c.dirty[y] = true
 }
 
 // clearWide blanks the other half of a wide grapheme about to be overwritten.
@@ -142,6 +156,7 @@ func (c *Canvas) TextRight(x, y, w int, s string, st Style, ellipsis string) {
 // Fill paints every cell in r with ch and st.
 // Clear blanks r to the terminal's own background, for an overlay drawn over the screen.
 func (c *Canvas) Clear(r Rect) {
+	c.touch(r.Y, r.Y+r.H-1)
 	for y := max(0, r.Y); y < min(c.H, r.Y+r.H); y++ {
 		for x := max(0, r.X); x < min(c.W, r.X+r.W); x++ {
 			c.cells[y*c.W+x] = Cell{Ch: " "}
@@ -159,6 +174,7 @@ func (c *Canvas) Fill(r Rect, ch string, st Style) {
 
 // Map changes the style of every cell in r, keeping glyphs.
 func (c *Canvas) Map(r Rect, f func(Style) Style) {
+	c.touch(r.Y, r.Y+r.H-1)
 	for y := max(0, r.Y); y < min(c.H, r.Y+r.H); y++ {
 		for x := max(0, r.X); x < min(c.W, r.X+r.W); x++ {
 			i := y*c.W + x
@@ -169,6 +185,7 @@ func (c *Canvas) Map(r Rect, f func(Style) Style) {
 
 // Draw copies src onto c with its top-left at x, y.
 func (c *Canvas) Draw(x, y int, src *Canvas) {
+	c.touch(y, y+src.H-1)
 	for sy := 0; sy < src.H; sy++ {
 		for sx := 0; sx < src.W; sx++ {
 			if c.in(x+sx, y+sy) {
@@ -192,35 +209,50 @@ func (c *Canvas) Plain() string {
 	return b.String()
 }
 
-// String renders the canvas with ANSI styles, merging runs that share a style.
+// String renders the canvas with ANSI styles, merging runs that share a style. Rows no
+// write touched since the last call are reused, so a motion frame renders only its rows.
 func (c *Canvas) String() string {
-	var b strings.Builder
-	b.Grow(c.W * c.H * 2)
+	n := c.H
 	for y := 0; y < c.H; y++ {
-		cur, styled := Style{}, false
-		for x := 0; x < c.W; x++ {
-			cell := c.cells[y*c.W+x]
-			if cell.Ch == "" {
-				continue
-			}
-			if !sameStyle(cell.Style, cur) {
-				if styled {
-					b.WriteString(ansi.ResetStyle)
-				}
-				styled = !isPlain(cell.Style)
-				if styled {
-					b.WriteString(sgr(cell.Style))
-				}
-				cur = cell.Style
-			}
-			b.WriteString(cell.Ch)
+		if c.dirty[y] {
+			c.rows[y], c.dirty[y] = c.row(y), false
 		}
-		if styled {
-			b.WriteString(ansi.ResetStyle)
-		}
+		n += len(c.rows[y])
+	}
+	var b strings.Builder
+	b.Grow(n)
+	for y, r := range c.rows {
+		b.WriteString(r)
 		if y < c.H-1 {
 			b.WriteByte('\n')
 		}
+	}
+	return b.String()
+}
+
+func (c *Canvas) row(y int) string {
+	var b strings.Builder
+	b.Grow(c.W * 2)
+	cur, styled := Style{}, false
+	for x := 0; x < c.W; x++ {
+		cell := c.cells[y*c.W+x]
+		if cell.Ch == "" {
+			continue
+		}
+		if !sameStyle(cell.Style, cur) {
+			if styled {
+				b.WriteString(ansi.ResetStyle)
+			}
+			styled = !isPlain(cell.Style)
+			if styled {
+				b.WriteString(sgr(cell.Style))
+			}
+			cur = cell.Style
+		}
+		b.WriteString(cell.Ch)
+	}
+	if styled {
+		b.WriteString(ansi.ResetStyle)
 	}
 	return b.String()
 }
