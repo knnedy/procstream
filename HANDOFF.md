@@ -64,11 +64,11 @@
   overlays that dim the screen behind them, self CPU/RAM in the footer.
 - Prototype lives in the session scratchpad only (proto/*.go); rebuild from these notes if lost.
 
-## Step 2 plan: the TUI (awaiting approval)
+## Step 2 plan: the TUI (approved)
 
 One commit each; build and tests pass before every commit. Packages: internal/theme, internal/tui.
 
-1. theme: DESIGN.md tokens (dark, light, explicit 16-colour column), NO_COLOR/--color,
+1. [x] theme: DESIGN.md tokens (dark, light, explicit 16-colour column), NO_COLOR/--color,
    background detection, 62% dim blend, gradients, ASCII fallback for non-UTF-8 locales.
 2. draw primitives (ported from the prototype): area chart, downward fill, heat strip,
    stacked memory, meter, sparkline, unit formatting. Golden tests per primitive.
@@ -91,7 +91,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Waiting for approval of the Step 2 plan.
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: next is item 2 (draw primitives).
 
 ## Constraints to remember
 
