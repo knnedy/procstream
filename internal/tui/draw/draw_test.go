@@ -84,37 +84,6 @@ func TestStackedBoundaryCarriesBothColours(t *testing.T) {
 	}
 }
 
-func TestHeatTwoCoresPerRowWithIdleBlank(t *testing.T) {
-	c := New(4, 2)
-	// Columns: both idle, top busy only, bottom busy only, both busy. Third core on row 2.
-	Heat(c, Rect{0, 0, 4, 2}, [][]float64{{0.05, 1, 0.02, 0.5}, {0.08, 0.03, 0.9, 0.3}, {0, 0, 0.5, math.NaN()}}, dark)
-	want(t, c, " ▀▄▀", "  ▀ ")
-	if !sameColor(c.At(1, 0).FG, dark.Heat(1)) || !NoneColor(c.At(1, 0).BG) {
-		t.Fatal("top busy, bottom idle: top half coloured, no background")
-	}
-	if !sameColor(c.At(3, 0).FG, dark.Heat(heatSteps[1])) || !sameColor(c.At(3, 0).BG, dark.Heat(heatSteps[0])) {
-		t.Fatal("both busy: fg is the even core's step, bg the odd core's")
-	}
-	if a, b := c.At(3, 0).FG, dark.Heat(0.52); sameColor(a, b) {
-		t.Fatal("colours come in steps, not a smooth ramp")
-	}
-	mono := theme.New(theme.Dark, theme.NoColor, true)
-	c = New(2, 1)
-	Heat(c, Rect{0, 0, 2, 1}, [][]float64{{0.05, 0.3}, {0.02, 0.95}}, mono)
-	want(t, c, " █") // shaded by the busier core of the pair; idle stays blank
-}
-
-func TestHeatSteps(t *testing.T) {
-	for v, want := range map[float64]int{0.25: 0, 0.39: 0, 0.41: 1, 0.6: 2, 0.75: 3, 0.9: 4, 1: 4} {
-		if got, ok := heatStep(v); !ok || got != want {
-			t.Errorf("heatStep(%v) = %d %v, want %d", v, got, ok, want)
-		}
-	}
-	if _, ok := heatStep(0.24); ok {
-		t.Error("under 25% is idle")
-	}
-}
-
 func TestMeterHasEighthPrecisionOnATrack(t *testing.T) {
 	c := New(4, 1)
 	Meter(c, 0, 0, 4, 0.53, dark, red) // 17 eighths: 2 full cells and one eighth
@@ -178,15 +147,13 @@ func BenchmarkFullFrame(b *testing.B) {
 	for i := range data {
 		data[i] = 0.5 + 0.5*math.Sin(float64(i)/7)
 	}
-	cores := [][]float64{data, data, data, data, data, data, data, data}
 	c := New(160, 48)
 	for b.Loop() {
 		c.Reset(160, 48)
 		Area(c, Rect{12, 2, 148, 6}, data, g, func(row, rows int) color.Color { return dark.CPU(1 - float64(row)/float64(rows)) })
-		Heat(c, Rect{12, 8, 148, 4}, cores, dark)
 		Stacked(c, Rect{12, 12, 148, 3}, data, data, g, dark.Mem, dark.MemCache)
-		Area(c, Rect{12, 15, 148, 2}, data, g, flat(dark.Rx))
-		Down(c, Rect{12, 17, 148, 2}, data, g, dark.Tx)
+		Area(c, Rect{12, 15, 148, 2}, data, g, flat(dark.Net))
+		Down(c, Rect{12, 17, 148, 2}, data, g, dark.NetOut)
 		for y := 20; y < 47; y++ {
 			c.Text(0, y, 160, "  12345  chromium-browser   kenny   4.2%  512 MiB  ▁▂▃▄▅▆▇█", Style{FG: dark.FG}, "…")
 		}

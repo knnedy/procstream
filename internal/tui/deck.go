@@ -252,13 +252,6 @@ func (m *Model) lanes(l layout, hist []engine.SystemSample, now time.Time, s eng
 		})
 	}}}
 
-	if wide && len(s.Cores) > 0 {
-		cores, label := m.coreSeries(hist, tw, now, len(s.Cores))
-		lanes = append(lanes, lane{rows: (len(cores) + 1) / 2,
-			gutter: [][]seg{{{"cores", m.st(th.Muted)}}, {{label, m.st(th.Faint)}}},
-			draw:   func(r draw.Rect) { draw.Heat(m.canvas, r, cores, th) }})
-	}
-
 	used := series(hist, tw, now, func(s engine.SystemSample) metric.Value { return share(s.MemUsed, s.MemTotal) })
 	withCache := series(hist, tw, now, func(s engine.SystemSample) metric.Value {
 		u, ok1 := s.MemUsed.Get()
@@ -315,51 +308,24 @@ func (m *Model) ioLane(l layout, hist []engine.SystemSample, now time.Time, name
 		}
 	}
 	rate := func(v metric.Value) string { return or(v, draw.Size) }
+	cin, cout := th.Net, th.NetOut
+	if name == "disk" {
+		cin, cout = th.Disk, th.DiskOut
+	}
 	var gut [][]seg
 	switch {
 	case l.size != Wide:
-		gut = [][]seg{{{inG, m.st(th.Rx)}, {rate(in), m.st(th.Sub)}}, {{outG, m.st(th.Tx)}, {rate(out), m.st(th.Sub)}}}
+		gut = [][]seg{{{inG, m.st(cin)}, {rate(in), m.st(th.Sub)}}, {{outG, m.st(cout)}, {rate(out), m.st(th.Sub)}}}
 	case name == "net":
-		gut = [][]seg{{{"net", m.st(th.Muted)}}, {{inG + " " + rate(in), m.bold(th.Rx)}}, {{outG + " " + rate(out), m.bold(th.Tx)}},
+		gut = [][]seg{{{"net", m.st(th.Muted)}}, {{inG + " " + rate(in), m.bold(th.Net)}}, {{outG + " " + rate(out), m.bold(th.NetOut)}},
 			{{"scale " + draw.Bytes(top), m.st(th.Faint)}}}
 	default:
-		gut = [][]seg{{{"disk ", m.st(th.Muted)}, {inG + " " + rate(in), m.st(th.Rx)}}, {{"     " + outG + " " + rate(out), m.st(th.Tx)}}}
+		gut = [][]seg{{{"disk ", m.st(th.Muted)}, {inG + " " + rate(in), m.st(cin)}}, {{"     " + outG + " " + rate(out), m.st(cout)}}}
 	}
 	return lane{rows: half * 2, gutter: gut, draw: func(r draw.Rect) {
-		draw.Area(m.canvas, draw.Rect{X: r.X, Y: r.Y, W: r.W, H: half}, scale(up, top), g, func(int, int) color.Color { return th.Rx })
-		draw.Down(m.canvas, draw.Rect{X: r.X, Y: r.Y + half, W: r.W, H: half}, scale(down, top), g, th.Tx)
+		draw.Area(m.canvas, draw.Rect{X: r.X, Y: r.Y, W: r.W, H: half}, scale(up, top), g, func(int, int) color.Color { return cin })
+		draw.Down(m.canvas, draw.Rect{X: r.X, Y: r.Y + half, W: r.W, H: half}, scale(down, top), g, cout)
 	}}
-}
-
-// coreSeries returns per-core series, averaged into at most 8 bands so the strip stays 4 rows.
-func (m *Model) coreSeries(hist []engine.SystemSample, tw int, now time.Time, n int) ([][]float64, string) {
-	bands := min(n, 8)
-	per := (n + bands - 1) / bands
-	out := make([][]float64, bands)
-	for b := range out {
-		lo, hi := b*per, min(n, (b+1)*per)
-		out[b] = series(hist, tw, now, func(s engine.SystemSample) metric.Value {
-			sum, cnt := 0.0, 0
-			for i := lo; i < hi && i < len(s.Cores); i++ {
-				if v, ok := s.Cores[i].Get(); ok {
-					sum += v
-					cnt++
-				}
-			}
-			if cnt == 0 {
-				return metric.Unavailable("no core data")
-			}
-			return metric.Of(sum / float64(cnt))
-		})
-	}
-	label := fmt.Sprintf("0-%d", n-1)
-	if m.th.Glyph.Unicode {
-		label = fmt.Sprintf("0–%d", n-1)
-	}
-	if per > 1 {
-		label += fmt.Sprintf(" ÷%d", per)
-	}
-	return out, label
 }
 
 // evMark is one notable event on the time axis.

@@ -14,22 +14,23 @@ import (
 
 var tokensByName = map[string]token{
 	"fg": tFG, "sub": tSub, "muted": tMuted, "faint": tFaint, "track": tTrack, "sel": tSel,
-	"accent": tAccent, "mem": tMem, "memCache": tMemCache, "rx": tRx, "tx": tTx,
-	"time": tTime, "danger": tDanger, "ok": tOK,
+	"border": tBorder, "accent": tAccent, "mem": tMem, "memCache": tMemCache, "net": tNet, "netOut": tNetOut,
+	"disk": tDisk, "diskOut": tDiskOut, "time": tTime, "danger": tDanger, "ok": tOK,
 }
 
 func field(t Theme, name string) color.Color {
 	return reflect.ValueOf(t).FieldByName(map[string]string{
 		"fg": "FG", "sub": "Sub", "muted": "Muted", "faint": "Faint", "track": "Track", "sel": "Sel",
-		"accent": "Accent", "mem": "Mem", "memCache": "MemCache", "rx": "Rx", "tx": "Tx",
-		"time": "Time", "danger": "Danger", "ok": "OK",
+		"border": "Border", "accent": "Accent", "mem": "Mem", "memCache": "MemCache", "net": "Net", "netOut": "NetOut",
+		"disk": "Disk", "diskOut": "DiskOut", "time": "Time", "danger": "Danger", "ok": "OK",
 	}[name]).Interface().(color.Color)
 }
 
 var basicNames = map[string]ansi.BasicColor{
 	"black": ansi.Black, "red": ansi.Red, "green": ansi.Green, "yellow": ansi.Yellow,
 	"blue": ansi.Blue, "magenta": ansi.Magenta, "cyan": ansi.Cyan, "white": ansi.White,
-	"bright black": ansi.BrightBlack,
+	"bright black": ansi.BrightBlack, "bright blue": ansi.BrightBlue, "bright green": ansi.BrightGreen,
+	"bright cyan": ansi.BrightCyan,
 }
 
 // TestMatchesDesignTable fails when DESIGN.md and this package disagree.
@@ -74,7 +75,7 @@ func TestMatchesDesignTable(t *testing.T) {
 	if seen != len(tokensByName) {
 		t.Errorf("DESIGN.md table has %d tokens, theme has %d", seen, len(tokensByName))
 	}
-	for _, stops := range [][]string{cpuStops, heatStops} {
+	for _, stops := range [][]string{cpuStops, cpuStopsLight} {
 		if !strings.Contains(string(doc), strings.Join(stops, " → ")) {
 			t.Errorf("gradient %v is not in DESIGN.md", stops)
 		}
@@ -112,7 +113,7 @@ func TestTextIsReadable(t *testing.T) {
 func TestSixteenColoursKeepMeaningsApart(t *testing.T) {
 	th := New(Dark, ANSI16, true)
 	seen := map[color.Color]string{}
-	for _, n := range []string{"accent", "mem", "rx", "tx"} {
+	for _, n := range []string{"accent", "mem", "net", "netOut", "disk", "diskOut", "time", "danger", "ok"} {
 		c := field(th, n)
 		if other, dup := seen[c]; dup {
 			t.Errorf("%s and %s share a colour in 16-colour mode", n, other)
@@ -140,11 +141,31 @@ func TestDimMovesTowardBackground(t *testing.T) {
 
 func TestCPUWarmsOnlyNearTheTop(t *testing.T) {
 	th := New(Dark, TrueColor, true)
-	if Hex(th.CPU(0)) != "#0891b2" || Hex(th.CPU(1)) != "#f472b6" {
+	if Hex(th.CPU(0)) != "#5eead4" || Hex(th.CPU(1)) != "#fb7185" {
 		t.Fatalf("ends %s %s", Hex(th.CPU(0)), Hex(th.CPU(1)))
 	}
-	if Hex(th.CPU(0.25)) != "#06b6d4" {
-		t.Fatalf("a quarter load should be plain accent, got %s", Hex(th.CPU(0.25)))
+	if Hex(th.CPU(0.6)) != "#7dd3fc" {
+		t.Fatalf("60%% load should still be cool sky, got %s", Hex(th.CPU(0.6)))
+	}
+	if Hex(New(Light, TrueColor, true).CPU(0)) != "#0f8f7e" {
+		t.Fatal("light theme must use its own darker gradient")
+	}
+}
+
+func TestPanelsFollowTheTerminalBackground(t *testing.T) {
+	th := New(Dark, TrueColor, true)
+	if contrast(th.Panel, th.Bg) < 1.03 || contrast(th.Raised, th.Bg) <= contrast(th.Panel, th.Bg) {
+		t.Fatalf("panel %s raised %s on %s: raised must stand further off than panel", Hex(th.Panel), Hex(th.Raised), Hex(th.Bg))
+	}
+	if contrast(th.Raised, th.Bg) > 1.3 {
+		t.Fatal("panel fills must stay subtle")
+	}
+	blue := th.WithBackground(color.RGBA{0x00, 0x20, 0x40, 0xff})
+	if Hex(blue.Panel) == Hex(th.Panel) {
+		t.Fatal("panel fill must follow a reported background")
+	}
+	if !isNone(New(Dark, ANSI16, true).Panel) {
+		t.Fatal("16 colours paints no panel fill")
 	}
 }
 

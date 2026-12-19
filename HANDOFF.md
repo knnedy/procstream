@@ -82,20 +82,33 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    them in the scratchpad, never in the repo or README.
 5. [x] process table: grouping (a), tree (t), sort (s/S), selection by pid+start, CPU and
    user colours, history column, filter (/), exited rows. REVIEW: screenshots.
-6. rewind: [ ] { } shift+[ ], cursor and dimming, gutter/table/title at the cursor
-   moment, mouse click and drag on lanes.
-7. overlays: details, kill (procctl, typed "yes" for risky targets, permission frame),
-   signal and renice (adds procctl.Renice), help, command palette.
-8. motion: 150 ms ease-out on meters and values, max 30 fps, no redraw when nothing
+   Redesign (approved 2026-12-19, mockups https://claude.ai/artifact/MhwiCkVoihyQcs12NU49Vi):
+   the flight deck's unlabelled lanes and heat strip confused; replaced by titled tiles with
+   big numbers, one switchable chart with core bars, process + details panels, history bar.
+   R1. [x] palette (one hue per metric, panel fills from the real background), DESIGN.md rewrite.
+   R2. draw pieces: panels with titles, 3x5 big digits, keycaps, vertical core bars.
+   R3. main screen, wide and compact (tiles, big chart 1-4, core bars, history bar). REVIEW.
+   R4. details panel and activity feed. REVIEW.
+   R5. what's wrong line and leak watch. REVIEW.
+6. rewind: [ ] { }, freeze (p), spike jump (n N), marks (m '), compare (c), amber cursor on
+   chart and history bar, tiles/table/details at the cursor moment, mouse scrub.
+7. overlays: kill (typed "yes" for risky targets, tagged with space), signal and renice
+   (adds procctl.Renice), filter syntax (cpu>50 user:root), follow (f), copy (y, OSC 52 with
+   wl-copy/xclip/pbcopy/clip fallback), ports and open files (o, :port), help, command palette.
+8. new readings, collector first: temperatures, battery, per-process disk I/O, Linux
+   service/container per process. Each per OS or reported unavailable.
+9. motion: 150 ms ease-out on big numbers and meters, max 30 fps, no redraw when nothing
    changed, --no-motion.
-9. flags and commands: --interval --theme --color --filter --sort --tree --pid --history
-   --no-mouse --no-motion, and `doctor`. uninstall and launchers move to Step 3.
-10. verification: teatest goldens per size class; VHS for dark, light, 256, 16, NO_COLOR at
-    both sizes; footprint retest with the TUI drawing (budget still under 2% of a core).
+10. flags and commands: --interval --theme --color --filter --sort --tree --pid --history
+    --no-mouse --no-motion, and `doctor`. uninstall and launchers move to Step 3.
+11. verification: teatest goldens per size class; VHS for dark, light, 256, 16, NO_COLOR at
+    both sizes; real-terminal check in Ptyxis; footprint retest (budget under 2% of a core).
+
+Release: the TUI ships as v0.3.0 (1.0 only after real use and all-OS checks).
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: item 5 done, waiting for the user's screenshot review before item 6 (rewind).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1 (palette, DESIGN.md) done; next R2 draw pieces. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

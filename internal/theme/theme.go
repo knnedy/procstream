@@ -43,13 +43,18 @@ type Theme struct {
 	// Bg is the background dimming blends toward; it is never painted.
 	Bg color.Color
 
-	FG, Sub, Muted, Faint, Track, Sel               color.Color
-	Accent, Mem, MemCache, Rx, Tx, Time, Danger, OK color.Color
+	FG, Sub, Muted, Faint, Border, Track, Sel color.Color
+	Accent, Mem, MemCache, Net, NetOut        color.Color
+	Disk, DiskOut, Time, Danger, OK           color.Color
+
+	// Panel and Raised are fills a hair off the terminal's own background, so panels
+	// read as surfaces on any background. None in 16 colours or without colour.
+	Panel, Raised color.Color
 
 	// SelReverse means selection is shown with reverse video (16 colours, no colour).
 	SelReverse bool
 
-	cpuLUT, heatLUT []color.Color // gradients precomputed in rampSteps steps
+	cpuLUT []color.Color // gradient precomputed in rampSteps steps
 }
 
 // rampSteps quantises gradients: invisible to the eye, and it bounds the colours a frame uses.
@@ -74,29 +79,36 @@ var none color.Color = lipgloss.NoColor{}
 
 type token struct{ dark, light string }
 
-// Tokens: the colour table from DESIGN.md.
+// Tokens: the colour table from DESIGN.md. Each metric owns one hue; its second
+// direction (upload, write) is a deeper tint of the same hue.
 var (
-	tFG       = token{"#e8eaf0", "#0f1117"}
-	tSub      = token{"#9aa1b2", "#4b5263"}
-	tMuted    = token{"#6b7280", "#6b7280"}
-	tFaint    = token{"#3a4054", "#c9cdd8"}
-	tTrack    = token{"#1c2030", "#e6e8ef"}
-	tSel      = token{"#1a2333", "#e3ecf7"}
-	tAccent   = token{"#06b6d4", "#0891b2"}
-	tMem      = token{"#a78bfa", "#7c3aed"}
-	tMemCache = token{"#3b3266", "#ddd6fe"}
-	tRx       = token{"#2dd4bf", "#0d9488"}
-	tTx       = token{"#818cf8", "#4f46e5"}
-	tTime     = token{"#f59e0b", "#b45309"}
-	tDanger   = token{"#f87171", "#dc2626"}
-	tOK       = token{"#10b981", "#059669"}
+	tFG       = token{"#e6e9ef", "#10131a"}
+	tSub      = token{"#a3abbd", "#3d4555"}
+	tMuted    = token{"#69728a", "#5d6678"}
+	tFaint    = token{"#2c3445", "#c9cfda"}
+	tBorder   = token{"#232a38", "#d3d9e3"}
+	tTrack    = token{"#222a3a", "#e6e9f0"}
+	tSel      = token{"#1b2436", "#dfe8f5"}
+	tAccent   = token{"#5eead4", "#0f8f7e"}
+	tMem      = token{"#a78bfa", "#6d4fd8"}
+	tMemCache = token{"#4c3f8f", "#d9d0fb"}
+	tNet      = token{"#7dd3fc", "#0284c7"}
+	tNetOut   = token{"#0ea5e9", "#075985"}
+	tDisk     = token{"#d9f99d", "#65a30d"}
+	tDiskOut  = token{"#84cc16", "#3f6212"}
+	tTime     = token{"#fbbf24", "#b45309"}
+	tDanger   = token{"#f43f5e", "#e11d48"}
+	tOK       = token{"#34d399", "#059669"}
 
-	bgDark  = "#0d0f14"
+	bgDark  = "#0b0e14"
 	bgLight = "#ffffff"
 
-	cpuStops  = []string{"#0891b2", "#06b6d4", "#7c83f6", "#c084fc", "#f472b6"}
-	heatStops = []string{"#10141d", "#0b3a4a", "#0891b2", "#22d3ee", "#a78bfa", "#f472b6"}
+	cpuStops      = []string{"#5eead4", "#66e4e0", "#72dbef", "#7dd3fc", "#fcd34d", "#fb7185"}
+	cpuStopsLight = []string{"#0f8f7e", "#0e8794", "#0b7aa8", "#0369a1", "#b45309", "#e11d48"}
 )
+
+// Panel fills sit this far from the background toward the text colour.
+const panelLift, raisedLift = 0.02, 0.045
 
 // dimBlend is how far dimmed colours move toward the background.
 const dimBlend = 0.62
@@ -107,8 +119,10 @@ func New(mode Mode, depth Depth, unicode bool) Theme {
 	switch depth {
 	case NoColor:
 		t.Bg = none
-		t.FG, t.Sub, t.Muted, t.Faint, t.Track, t.Sel = none, none, none, none, none, none
-		t.Accent, t.Mem, t.MemCache, t.Rx, t.Tx, t.Time, t.Danger, t.OK = none, none, none, none, none, none, none, none
+		t.FG, t.Sub, t.Muted, t.Faint, t.Border, t.Track, t.Sel = none, none, none, none, none, none, none
+		t.Accent, t.Mem, t.MemCache, t.Net, t.NetOut = none, none, none, none, none
+		t.Disk, t.DiskOut, t.Time, t.Danger, t.OK = none, none, none, none, none
+		t.Panel, t.Raised = none, none
 		t.SelReverse = true
 	case ANSI16:
 		t.Bg = ansi.Black
@@ -116,10 +130,11 @@ func New(mode Mode, depth Depth, unicode bool) Theme {
 			t.Bg = ansi.BrightWhite
 		}
 		t.FG, t.Sub = none, none
-		t.Muted, t.Faint = ansi.BrightBlack, ansi.BrightBlack
-		t.Track, t.Sel, t.MemCache = none, none, none
-		t.Accent, t.Mem, t.Rx, t.Tx = ansi.Cyan, ansi.Magenta, ansi.Green, ansi.Blue
-		t.Time, t.Danger, t.OK = ansi.Yellow, ansi.Red, ansi.Green
+		t.Muted, t.Faint, t.Border = ansi.BrightBlack, ansi.BrightBlack, ansi.BrightBlack
+		t.Track, t.Sel, t.MemCache, t.Panel, t.Raised = none, none, none, none, none
+		t.Accent, t.Mem, t.Net, t.NetOut = ansi.Cyan, ansi.Magenta, ansi.Blue, ansi.BrightBlue
+		t.Disk, t.DiskOut = ansi.Green, ansi.BrightGreen
+		t.Time, t.Danger, t.OK = ansi.Yellow, ansi.Red, ansi.BrightCyan
 		t.SelReverse = true
 	default:
 		pick := func(tk token) color.Color {
@@ -129,18 +144,23 @@ func New(mode Mode, depth Depth, unicode bool) Theme {
 			return lipgloss.Color(tk.dark)
 		}
 		t.Bg = lipgloss.Color(bgDark)
+		stops := cpuStops
 		if mode == Light {
-			t.Bg = lipgloss.Color(bgLight)
+			t.Bg, stops = lipgloss.Color(bgLight), cpuStopsLight
 		}
-		t.FG, t.Sub, t.Muted, t.Faint, t.Track, t.Sel = pick(tFG), pick(tSub), pick(tMuted), pick(tFaint), pick(tTrack), pick(tSel)
-		t.Accent, t.Mem, t.MemCache, t.Rx, t.Tx = pick(tAccent), pick(tMem), pick(tMemCache), pick(tRx), pick(tTx)
-		t.Time, t.Danger, t.OK = pick(tTime), pick(tDanger), pick(tOK)
-		heat := heatStops
-		if mode == Light {
-			heat = append([]string{"#eef1f6"}, heatStops[1:]...)
-		}
-		t.cpuLUT, t.heatLUT = lut(cpuStops), lut(heat)
+		t.FG, t.Sub, t.Muted, t.Faint = pick(tFG), pick(tSub), pick(tMuted), pick(tFaint)
+		t.Border, t.Track, t.Sel = pick(tBorder), pick(tTrack), pick(tSel)
+		t.Accent, t.Mem, t.MemCache, t.Net, t.NetOut = pick(tAccent), pick(tMem), pick(tMemCache), pick(tNet), pick(tNetOut)
+		t.Disk, t.DiskOut, t.Time, t.Danger, t.OK = pick(tDisk), pick(tDiskOut), pick(tTime), pick(tDanger), pick(tOK)
+		t.cpuLUT = lut(stops)
+		t = t.lift()
 	}
+	return t
+}
+
+// lift derives the panel fills from the current background.
+func (t Theme) lift() Theme {
+	t.Panel, t.Raised = Blend(t.Bg, t.FG, panelLift), Blend(t.Bg, t.FG, raisedLift)
 	return t
 }
 
@@ -148,11 +168,12 @@ func New(mode Mode, depth Depth, unicode bool) Theme {
 func (t Theme) WithBackground(c color.Color) Theme {
 	if c != nil && (t.Depth == TrueColor || t.Depth == ANSI256) {
 		t.Bg = c
+		t = t.lift()
 	}
 	return t
 }
 
-// CPU colours a load share in [0,1]: calm cyan, warm only near the top.
+// CPU colours a load share in [0,1]: calm mint, warm only near the top.
 func (t Theme) CPU(v float64) color.Color {
 	switch t.Depth {
 	case NoColor:
@@ -169,27 +190,6 @@ func (t Theme) CPU(v float64) color.Color {
 		return ansi.BrightMagenta
 	}
 	return lookup(t.cpuLUT, v)
-}
-
-// Heat colours one core in the heat strip, idle to busy.
-func (t Theme) Heat(v float64) color.Color {
-	switch t.Depth {
-	case NoColor:
-		return none
-	case ANSI16:
-		switch {
-		case v < 0.05:
-			return ansi.Black
-		case v < 0.3:
-			return ansi.Blue
-		case v < 0.6:
-			return ansi.Cyan
-		case v < 0.8:
-			return ansi.Magenta
-		}
-		return ansi.BrightMagenta
-	}
-	return lookup(t.heatLUT, v)
 }
 
 // Dim fades c toward the background: after the rewind cursor and behind overlays.
