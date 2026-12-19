@@ -1,0 +1,24 @@
+ ◆ procstream   dev@laptop                  ◀ 14:25:02 · 2m30s ago    esc  live 
+ all quiet · busiest: chrome at 0.1 of 4 cores                                  
+╭─ CPU ────────────╮╭─ MEMORY ─────────╮╭─ NETWORK ────────╮╭─ DISK ───────────╮
+│ 12%  top 21%     ││ 5.2 GiB  44%     ││ ↓63 KiB ↑11 KiB  ││ r255 KiB w160 K… │
+│ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ││ █████████─────── ││ ▅▅▅▄▅▅▄▅▅▅▄▅▅▅▆▅ ││ ▅▅▄▅▅▅▃▅▃▅▄▄▅▅▃▄ │
+╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯
+╭─ Processes at 14:25:02 · 74 · grouped by app ────────────────────────────────╮
+│     PID NAME                         USER           MEM   CPU%▾  LAST 2 MIN  │
+│▌  30001 chrome gone now              dev        1.4 GiB     6.8  ▂▂▂▂▂▂▂▂▂▂  │
+│       ▸ code  16                     dev        900 MiB     6.4  ▂▂▂▂▂▂▂▂▂▂  │
+│       ▸ firefox  9 ↗                 dev        2.2 GiB     5.3  ▂▂▂▂▂▂▂▂▂▂  │
+│    3749 gnome-shell                  dev        132 MiB     2.2  ▁▁▁▁▁▁▁▁▁▁  │
+│    2981 Xwayland                     dev         74 MiB     1.4              │
+│  396165 ptyxis                       dev        128 MiB     1.0              │
+│    2210 pipewire                     dev         18 MiB     0.8              │
+│    1571 containerd                   root        17 MiB     0.5              │
+│    1102 NetworkManager               root        21 MiB     0.2              │
+│     305 systemd-resolved             systemd    5.4 MiB     0.1              │
+│       1 systemd                      root        14 MiB     0.0              │
+│    2886 power-profiles-daemon        root       7.6 MiB     0.0              │
+│    2965 fwupd                        root        34 MiB     0.0              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ◀ REWIND  ▕·······························▁▁▁▁▁▁▁▁▁▁▁▃▃▂▁▁▁▁█▁▇▇▇▏ 2m30s ago  
+  [ ]  1 s   { }  1 min   n N  spike   m  mark   drag  scrub   ?  help  q  quit 

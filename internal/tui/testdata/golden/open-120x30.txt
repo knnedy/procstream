@@ -1,0 +1,30 @@
+ ◆ procstream   dev@laptop · Linux 6.17 · 4 cores · up 1d 6h      battery 62% · 2h10m left · 14.0 W   ● LIVE   14:27:32 
+  ▲ CPU   ╭─ Open · firefox · 9 processes ───────────────────────────────────────────────────────────────────╮  w  show 
+╭─ 1 CPU ─│                                                                                                  │─────────╮
+│         │  LISTENING                                                                                       │         │
+│  █▀█ █ █│    none                                                                                          │         │
+│  █▀█ ▀▀█│                                                                                                  │         │
+│  ▀▀▀   ▀│  CONNECTIONS · 2                                                                                 │         │
+│  ▅▇▇▇▇▇▇│       5100  tcp   10.0.0.2:51544 → 140.82.112.4:443  established                                 │█▇█▇██▆  │
+│  load 3.│       5100  tcp   10.0.0.2:51560 → 151.101.1.140:443  established                                │         │
+╰─────────│                                                                                                  │─────────╯
+╭─ CPU · l│  FILES · 10   18 pipes · 54 other (unix sockets, events)                                         │ core ▏ ─╮
+│ 100%  · │       5100     3  /home/dev/.cache/firefox/state                                                 │         │
+│  50%  · │       5100    44  /home/dev/.mozilla/firefox/dev.default/places.sqlite                           │         │
+│         │       5101     3  /home/dev/.cache/firefox/state                                                 │ ▄▄▄     │
+│   0%  ▃▅│       5102     3  /home/dev/.cache/firefox/state                                                 │ ███     │
+│         │       5103     3  /home/dev/.cache/firefox/state                                                 │  36     │
+╰─────────│       5104     3  /home/dev/.cache/firefox/state                                                 │─ c3─────╯
+╭─ Process│       5105     3  /home/dev/.cache/firefox/state                                                 │─────────╮
+│     PID │       5106     3  /home/dev/.cache/firefox/state                                                 │         │
+│       ▸ │       5107     3  /home/dev/.cache/firefox/state                                                 │         │
+│   41790 │       5108     3  /home/dev/.cache/firefox/state                                                 │         │
+│   41835 │                                                                                                  │         │
+│   41841 │                                                                                                  │▂▂▂▂▂▂▂  │
+│▌      ▸ │                                                                                                  │n 10 m…  │
+│       ▸ │                                                                                                  │███████  │
+│   41843 │                                                                                                  │         │
+│    3749 │   esc  close                                                                                     │l   t  tre
+╰─────────╰──────────────────────────────────────────────────────────────────────────────────────────────────╯─────────╯
+  HISTORY  ▕·························································▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▁▁▂▁▁▁▁▁▁▁▂▁▁▁▇▇▇▇▇▏ ● LIVE   
+                                                                                                       ?  help  q  quit 

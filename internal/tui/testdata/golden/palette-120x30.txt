@@ -1,0 +1,30 @@
+ ◆ procstream   dev@laptop · Linux 6.17 · 4 cores · up 1d 6h      battery 62% · 2h10m left · 14.0 W   ● LIVE   14:27:32 
+  ▲ CPU   cargo (7 processes) is using 3.6 of 4 cores · 92°C · started 1m19s ago                                w  show 
+╭─ 1 CPU ────────────────────╮╭─ 2 MEMORY ─────────────────╮╭─ 3 NETWORK ────────────────╮╭─ 4 DISK ───────────────────╮
+│                            ││                            ││                            ││                            │
+│  █▀█ █ █                   ││  █▀▀   ▄█        of 12 GiB ││  ▄█    ▀▀█                 ││  ▀▀█ ▄█                    │
+│  █▀█ ▀▀█              ╭─ Commands ───────────────────────────────────────────────────────────╮  █                    │
+│  ▀▀▀   ▀ %            │ : so                                                                 │ ▀▀▀ MiB/s             │
+│  ▅▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇│──────────────────────────────────────────────────────────────────────│█▇▇▇█▆█▇█▇█▇▇██▇█▇██▆  │
+│  load 3.20 1.40 0.98  │ ▌sort cpu                 sort by CPU                                │le 28 MiB/s            │
+╰───────────────────────│  sort mem                 sort by memory                             │───────────────────────╯
+╭─ CPU · last 1 min ────│  sort growth              steadiest memory growth first              │──────── ▕ per core ▏ ─╮
+│ 100%  · · · · ·▃▂▂▂▃▂▂│  sort pid                 sort by PID                                │   ███   ███           │
+│  50%  · · · ·▂▆███████│  sort name                sort by name                               │   ███   ███           │
+│            ▃▇█████████│  sort user                sort by user                               │   ███   ███   ▄▄▄     │
+│   0%  ▃▅▃▂▇███████████│  sort threads             sort by threads                            │   ███   ███   ███     │
+│           −1m15s      │  sort disk                sort by disk read plus write               │   100   100    36     │
+╰───────────────────────│  what's wrong             select the culprit                       w │─── c1─── c2─── c3─────╯
+╭─ Processes · 80 · grou╰──────────────────────────────────────────────────────────────────────╯es ────────────────────╮
+│     PID NAME                     USER           MEM   CPU%▾  LAST 2 MIN  ││                                          │
+│▌      ▸ rustc  3                 dev        1.7 GiB   278.3  ██████████  ││  rustc                                   │
+│   41790 cargo                    dev         88 MiB    43.0  ▅▅▅▅▅▅▅▅▅▅  ││  rustc --crate-name procstream --editi…  │
+│   41835 build-script-build       dev         24 MiB    22.3  ▄▄▄▄▄▄▄▄▄▄  ││  CPU  278%       2.8 cores               │
+│   41841 cc                       dev         31 MiB    13.3  ▃▃▃▃▃▃▃▃▃▃  ││  ·············▁▇███████████████████████  │
+│       ▸ firefox  9               dev        2.4 GiB     7.9  ▂▂▂▂▂▂▂▂▂▂  ││  MEM  1.7 GiB    14.4% of memory         │
+│       ▸ code  16                 dev        900 MiB     5.7  ▂▂▂▂▂▂▂▂▂▂  ││  ·············▄▆███████████████████████  │
+│   41843 ld                       dev        190 MiB     4.5  ▂▂▂▂▂▂▂▂▂▂  ││                                          │
+│    3749 gnome-shell              dev        132 MiB     2.7  ▁▁▁▁▁▁▁▁▁▁  ││   x  kill   r  renice   K  signal   t  tre
+╰──────────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────╯
+  HISTORY  ▕·························································▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▁▁▂▁▁▁▁▁▁▁▂▁▁▁▇▇▇▇▇▏ ● LIVE   
+  ⏎  run   tab  complete   ↑ ↓  choose   esc  close                                                    ?  help  q  quit 

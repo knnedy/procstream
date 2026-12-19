@@ -1,0 +1,48 @@
+ ◆ procstream   dev@laptop · Linux 6.17 · 4 cores · up 1d 6h                                              battery 62% · 2h10m left · 14.0 W   ● LIVE   14:27:32 
+  ▲ CPU   cargo (7 processes) is using 3.6 of 4 cores · 92°C · started 1m19s ago                                                                        w  show 
+╭─ 1 CPU ──────────────────────────────╮╭─ 2 MEMORY ───────────────────────────╮╭─ 3 NETWORK ──────────────────────────╮╭─ 4 DISK ─────────────────────────────╮
+│                                      ││                                      ││                                      ││                                      │
+│  █▀█ █ █           top core 100%     ││  █▀▀   ▄█          of 12 GiB         ││  ▄█    ▀▀█         ↓ down            ││  ▀▀█ ▄█            r read            │
+│  █▀█ ▀▀█           4 cores  2.9 GHz  ││  █▀█    █          swap 43%          ││   █    ▀▀█         ↑ 51 KiB/s        ││  █▀▀  █            w 3.6 MiB/s       │
+│  ▀▀▀   ▀ %         temp 92°C         ││  ▀▀▀ ▀ ▀▀▀ GiB                       ││  ▀▀▀ ▀ ▀▀▀ MiB/s   wlan0             ││  ▀▀▀ ▀▀▀ MiB/s     nvme0n1 · 41%     │
+│  ▁▁▁▁▁▁▁▁▁▁▁▄▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇  ││  ██████████████████████────────────  ││  ▁▁▁▁▁▁▁▁▁▁▁▄▇█████▇█▇████████████▇  ││  ▁  ▁       ▃▇▆██▇▇█▆██▇██▇▇███▇██▆  │
+│  load 3.20 1.40 0.98                 ││  ■ used ■ cache ─ free               ││  scale 1.4 MiB/s                     ││  scale 28 MiB/s                      │
+╰──────────────────────────────────────╯╰──────────────────────────────────────╯╰──────────────────────────────────────╯╰──────────────────────────────────────╯
+╭─ CPU · last 2 min ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── ▕ per core ▏ ─╮
+│ 100%  · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · · ·│ ▇▇▇   ███   ███           │
+│                                                        ▅▄▄▅▅▄▄▄▄▅▅▅▅▅▅▅▅▅▅▅▄▅▅▅▅▄▅▅▄▄▄▄▅▅▆▅▄▅▅▅▅▅▅▄▅▅▄▄▅▅▄▅▅▅▅▅▄▅▅▅▅▅▅▆▄▅▅▅▅▄▅▅▄▅│ ███   ███   ███           │
+│                     ╭─ Keys · esc or ? closes ────────────────────────────────────────────────────────────────────────────────────────╮  ███   ███           │
+│  50%  · · · · · · · │  Move                                 Act                                  Filter                               │  ███   ███           │
+│                     │   j k          down / up               space        tag                     cpu>50       percent of one core    │  ███   ███           │
+│                     │   g G          top / bottom            x            kill                    mem>1G       also K M G, <          │  ███   ███   ▇▇▇     │
+│                     │   ctrl+d u     half a page             K            send a signal           user:root    pid:1,2 threads>100    │  ███   ███   ███     │
+│   0%  ▅▅▆██▆▅▅▅▆▅▆▅█│   l h          open / close group      r            renice                  state:zombie name: cmd:             │  ███   ███   ███     │
+│        −2m          │   ⏎            open group or details   y            copy PID or command     svc:nginx    container:any          │  100   100    36     │
+╰─────────────────────│   1-4          chart cpu/mem/net/disk  o            ports and open files    !term        negate a term          │── c1─── c2─── c3─────╯
+╭─ Processes · 80 · gr│                                                                                                                 │──────────────────────╮
+│     PID NAME        │  View                                 Rewind                               Mouse                                │                      │
+│▌      ▸ rustc  3    │   /            filter                  [ ]          one sample back / on    click        select, open a chart   │                      │
+│   41790 cargo       │   s S          sort column / reverse   { }          one minute back / on    wheel        scroll the list        │m --edition 2024      │
+│   41835 build-script│   a            group by app or not     n N          next / previous spike   drag         scrub the history      │                      │
+│   41841 cc          │   t            tree                    p            freeze now                                                  │                      │
+│       ▸ firefox  9  │   w            select what's wrong     m '          mark / jump to a mark  Anywhere                             │████████████████████  │
+│       ▸ code  16    │   f            follow, pinned on top   c            compare with now        esc          close, clear, back     │                      │
+│   41843 ld          │                                        esc          back to live            :            commands: port, go, p… │ory                   │
+│    3749 gnome-shell │                                                                             ?            this help              │████████████████████  │
+│    2981 Xwayland    │                                                                             q            quit                   │                      │
+│  396165 ptyxis      │                                                                                                                 │                      │
+│    2210 pipewire    ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯                      │
+│    1571 containerd             root       14    17 MiB     0.4        -                /usr/bin/cont…  ││  processes 3                                       │
+│    1102 NetworkManager         root        4    21 MiB     0.2        -                /usr/sbin/Net…  ││  threads   3                                       │
+│     305 systemd-resolved       systemd     1   5.4 MiB     0.1        -                /usr/lib/syst…  ││  disk      read 614 KiB/s · write 17 MiB/s         │
+│       1 systemd                root        1    14 MiB     0.0        -                /sbin/init sp…  ││  oldest    14:26:15 · 1m16s ago                    │
+│    2886 power-profiles-daemon  root        4   7.6 MiB     0.0        -                /usr/libexec/…  ││                                                    │
+│    2965 fwupd                  root        5    34 MiB     0.0        -                /usr/libexec/…  ││                                                    │
+│      60 kworker/0:0            root        1       0 B     0.0        -                [kworker/0:0]   ││  ACTIVITY ───────────────────────────────────────  │
+│      61 kworker/1:0            root        1       0 B     0.0        -                [kworker/1:0]   ││  14:26:23 ▲ cc started                        17%  │
+│      62 kworker/2:0            root        1       0 B     0.0        -                [kworker/2:0]   ││  14:26:21 ▲ build-script-build started        26%  │
+│      63 kworker/3:0            root        1       0 B     0.0        -                [kworker/3:0]   ││  14:26:19 ▲ rustc started                    108%  │
+│      64 kworker/0:1            root        1       0 B     0.0        -                [kworker/0:1]   ││   x  kill   r  renice   K  signal   t  tree        │
+╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────╯
+  HISTORY  ▕·················································································▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▃▁▁▂▁▁▁▁▁▁▁▁▁▁▁▂▁▁▁▁▇▇▇▇▇▇▇▏ ● LIVE   
+  esc  close                                                                                                                                            q  quit 

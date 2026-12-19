@@ -3,6 +3,7 @@ package update
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bufio"
 	"bytes"
 	"compress/gzip"
@@ -101,7 +102,11 @@ func (u *Updater) Run(ctx context.Context) error {
 		return fmt.Errorf("no permission to replace %s; run: sudo procstream update", u.Exe)
 	}
 
-	archiveName := fmt.Sprintf("procstream_%s_%s_%s.tar.gz", latest, u.GOOS, u.GOARCH)
+	ext, binName := "tar.gz", "procstream"
+	if u.GOOS == "windows" {
+		ext, binName = "zip", "procstream.exe"
+	}
+	archiveName := fmt.Sprintf("procstream_%s_%s_%s.%s", latest, u.GOOS, u.GOARCH, ext)
 	archiveURL, sumsURL := assetURL(rel, archiveName), assetURL(rel, "checksums.txt")
 	if archiveURL == "" || sumsURL == "" {
 		return fmt.Errorf("release v%s has no %s build", latest, u.GOOS+"/"+u.GOARCH)
@@ -126,11 +131,11 @@ func (u *Updater) Run(ctx context.Context) error {
 		return errors.New("checksum mismatch: the download is corrupt or was tampered with; nothing was changed")
 	}
 
-	bin, err := extractBinary(archive, "procstream")
+	bin, err := extractBinary(archive, binName)
 	if err != nil {
 		return err
 	}
-	if err := replace(u.Exe, bin); err != nil {
+	if err := replace(u.Exe, bin, u.GOOS); err != nil {
 		return fmt.Errorf("installing: %w", err)
 	}
 	fmt.Fprintf(u.Out, "updated to v%s\n", latest)
@@ -204,6 +209,23 @@ func checksumFor(sums []byte, name string) (string, error) {
 }
 
 func extractBinary(archive []byte, name string) ([]byte, error) {
+	if bytes.HasPrefix(archive, []byte("PK\x03\x04")) { // Windows builds ship as zip
+		zr, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+		if err != nil {
+			return nil, err
+		}
+		for _, f := range zr.File {
+			if f.Mode().IsRegular() && filepath.Base(f.Name) == name {
+				rc, err := f.Open()
+				if err != nil {
+					return nil, err
+				}
+				defer rc.Close()
+				return io.ReadAll(io.LimitReader(rc, maxDownload))
+			}
+		}
+		return nil, fmt.Errorf("archive has no %s binary", name)
+	}
 	gz, err := gzip.NewReader(bytes.NewReader(archive))
 	if err != nil {
 		return nil, err
@@ -233,8 +255,9 @@ func checkWritable(dir string) error {
 	return os.Remove(name)
 }
 
-// replace writes bin beside exe, then renames it over exe so the swap is atomic.
-func replace(exe string, bin []byte) error {
+// replace writes bin beside exe, then renames it over exe so the swap is atomic. Windows
+// cannot replace a running .exe, so there the old one is moved aside first (see RemoveOld).
+func replace(exe string, bin []byte, goos string) error {
 	tmp, err := os.CreateTemp(filepath.Dir(exe), ".procstream-new-*")
 	if err != nil {
 		return err
@@ -251,7 +274,26 @@ func replace(exe string, bin []byte) error {
 	if err := tmp.Close(); err != nil {
 		return err
 	}
+	if goos == "windows" {
+		old := exe + ".old"
+		os.Remove(old) // a leftover from an earlier update
+		if err := os.Rename(exe, old); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp.Name(), exe); err != nil {
+			os.Rename(old, exe) // put the working one back
+			return err
+		}
+		return nil
+	}
 	return os.Rename(tmp.Name(), exe)
+}
+
+// RemoveOld deletes the copy a Windows update moved aside; it was running then, not now.
+func RemoveOld() {
+	if exe, err := os.Executable(); err == nil {
+		os.Remove(exe + ".old")
+	}
 }
 
 // parseVersion reads "1.2.3"; pre-release suffixes like "-rc1" are ignored.

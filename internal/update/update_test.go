@@ -2,6 +2,7 @@ package update
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"context"
@@ -12,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -94,7 +96,8 @@ func TestRunInstallsVerifiedRelease(t *testing.T) {
 	if !strings.Contains(out.String(), "terminal UI") {
 		t.Errorf("missing v0.3 notice in output:\n%s", out)
 	}
-	if info, _ := os.Stat(exe); info.Mode().Perm() != 0o755 {
+	// Windows has no execute bits to check.
+	if info, _ := os.Stat(exe); runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
 		t.Errorf("mode = %v, want 0755", info.Mode().Perm())
 	}
 }
@@ -152,5 +155,28 @@ func TestNewer(t *testing.T) {
 		if got := newer(c.a, c.b); got != c.want {
 			t.Errorf("newer(%q, %q) = %v, want %v", c.a, c.b, got, c.want)
 		}
+	}
+}
+
+func TestWindowsZipAndSwap(t *testing.T) {
+	var zb bytes.Buffer
+	zw := zip.NewWriter(&zb)
+	w, _ := zw.Create("procstream.exe")
+	w.Write([]byte("new exe"))
+	zw.Close()
+	bin, err := extractBinary(zb.Bytes(), "procstream.exe")
+	if err != nil || string(bin) != "new exe" {
+		t.Fatalf("zip: %q %v", bin, err)
+	}
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "procstream.exe")
+	os.WriteFile(exe, []byte("old exe"), 0o755)
+	if err := replace(exe, bin, "windows"); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(exe)
+	old, _ := os.ReadFile(exe + ".old")
+	if string(got) != "new exe" || string(old) != "old exe" {
+		t.Fatalf("the running exe moves aside and the new one takes its name: %q / %q", got, old)
 	}
 }

@@ -4,167 +4,140 @@
 [![release](https://img.shields.io/github/v/release/knnedy/procstream)](https://github.com/knnedy/procstream/releases/latest)
 [![license](https://img.shields.io/github/license/knnedy/procstream)](LICENSE)
 
-A lightweight, self-contained Linux system monitor that serves a real-time web dashboard over your local network. No installation required — just download and run a single binary.
+A terminal system monitor that can **rewind**. It keeps the last 30 minutes in memory, so when
+your laptop was slow a minute ago you can go back and see what did it.
 
-![ProcStream Dashboard](https://raw.githubusercontent.com/knnedy/procstream/main/preview.png)
+One pure Go binary for Linux, macOS and Windows. Nothing to install alongside it, and nothing
+leaves your machine.
 
----
+![ProcStream in a terminal](docs/img/procstream.png)
 
-## Features
+## Rewind
 
-- **Single binary** — no Node.js, no Go, no dependencies. One file, run it anywhere.
-- **Real-time metrics** — CPU, RAM, disk, and network I/O streamed over WebSocket at 500ms intervals.
-- **Process manager** — sortable, searchable, virtualised process table with safe kill support.
-- **Local by default**: binds to `127.0.0.1`. Pass `-host 0.0.0.0` to open it on your LAN, but anyone on that network can then see and kill your processes.
-- **Per-core CPU** — individual core utilisation breakdown.
-- **60s timeline** — rolling history chart for CPU and RAM.
-- **Dark & light theme** — clean terminal-inspired UI, toggleable at runtime.
-- **Permission-safe kills** — only processes owned by the running user can be terminated. Root processes are always protected.
+Press `N` to jump back to the last spike, `[` and `]` to step a sample at a time, `c` to compare that
+moment with now, `esc` to go back to live.
 
----
+![Rewinding to a spike and comparing it with now](docs/img/rewind.gif)
 
-## Installation
+## What it shows
 
-### Download the binary
+- **CPU, memory, network and disk** as big numbers with history, plus a bar per core and the
+  CPU temperature.
+- **A what's-wrong line** that names the cause: "cargo (7 processes) is using 3.8 of 4 cores",
+  "firefox grew +900 MiB in 10 min", "the disk is busy writing 70 MiB/s · mostly rsync".
+- **Processes grouped by app**, or as a tree, with per-process disk I/O, the systemd service or
+  container a process runs in (Linux), and a leak watch for memory that only grows.
+- **What a process has open:** files, ports and connections (`o`), and who holds a port
+  (`:port 3000`).
+- **Battery** with time left, and a warning when it is low.
+
+Anything a system will not tell ProcStream is shown as unavailable, with the reason. It never
+shows a made-up zero.
+
+## Install
+
+Linux and macOS:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/knnedy/procstream/main/install.sh | sh
 ```
 
-Then run:
+Windows: download `procstream_<version>_windows_amd64.zip` from the
+[latest release](https://github.com/knnedy/procstream/releases/latest), unzip it and run
+`procstream.exe` in Windows Terminal.
+
+The builds are not code-signed. The install script avoids macOS's quarantine prompt; on Windows,
+SmartScreen may ask once.
+
+## Try it
 
 ```bash
-procstream
+procstream --demo     # a made-up laptop with 12 minutes of history: try rewind and every key
+procstream            # this machine
 ```
 
-That's it. Open your browser at `http://localhost:7070`.
+`--demo` never touches your real processes: kill, signal and renice only pretend.
 
----
+## Keys
 
-## Usage
+Press `?` for every key and `:` for the command palette. The ones to start with:
+
+| Key | Does |
+| --- | --- |
+| `j` `k` or arrows, mouse | move; click a row, scroll the list |
+| `/` | filter: `firefox`, `cpu>10`, `mem>1G`, `user:root`, `!name:kworker` |
+| `s` / `a` / `t` | change the sort, group by app, show the tree |
+| `enter` | open a group, or details |
+| `[` `]` `{` `}` | step back and on a sample or a minute; `N` `n` previous and next spike |
+| `p` | freeze now, to look closely |
+| `x` / `K` / `r` | kill, send a signal, change priority (asks first; root's needs a typed `yes`) |
+| `o` | open files, ports and connections |
+| `y` | copy the PID or command |
+| `f` | follow a process, pinned on top |
+| `q` | quit |
+
+It works in 80x24 and up, with or without colour (truecolor, 256, 16, or `NO_COLOR`), and needs
+no special font.
+
+## Options
 
 ```
-Usage of procstream:
-  -host string
-        network interface to bind (default "127.0.0.1")
-  -port int
-        TCP port for the web server and WebSocket endpoint (default 7070)
-  -interval duration
-        metrics scrape and broadcast interval (default 500ms)
-  -version
-        print version and exit
+--interval 1s        how often to sample (250ms to 10s)
+--history 30m        how far back rewind reaches (1m to 2h)
+--theme auto         auto, dark or light
+--color auto         auto, truecolor, 256, 16 or none
+--filter TEXT        start filtered, e.g. "cpu>10 !user:root"
+--sort cpu           cpu, mem, pid, name, user, threads, disk or growth
+--tree               start in the process tree
+--pid 1234,5678      show only these processes
+--no-mouse           leave the mouse to the terminal
+--no-motion          numbers jump instead of easing
+--demo               the made-up laptop
 ```
 
-### Examples
+Piped (`procstream | less`), it prints one sample as text.
+
+## When something looks wrong
 
 ```bash
-# run with defaults
-procstream
-
-# run on a custom port
-procstream -port 9090
-
-# restrict to localhost only
-procstream -host 127.0.0.1
-
-# increase scrape interval to reduce CPU overhead
-procstream -interval 1s
-
-# check version
-procstream -version
+procstream doctor
 ```
 
----
+It says what works on this machine and why anything does not, plus ProcStream's own cost. Paste
+it into a bug report. It changes nothing.
 
-## Dashboard
+## Light on your machine
 
-| Tab           | Contents                                                                                              |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| **Overview**  | CPU, RAM, disk and network gauges · swap usage · 60s timeline chart · top 5 CPU and RAM processes     |
-| **Processes** | Sortable, searchable virtualised process table · tree/flat view · CSV export · kill with confirmation |
-| **System**    | Hostname, OS, kernel, CPU model and frequency · per-core breakdown · storage and swap · network I/O   |
+ProcStream reads only what the screen needs. On a 2014 laptop CPU with 330 processes it uses
+about 2% of one core and 30 MiB of memory, with 30 minutes of history.
 
----
-
-## Process Management
-
-ProcStream enforces native Linux user-space permission boundaries without requiring `sudo`.
-
-- Every process in the table has a `canKill` flag determined server-side by comparing the process owner UID against the UID of the user running the binary.
-- The **Kill** button is only enabled for processes you own.
-- Root and system processes (`UID 0`) are always protected regardless of who runs the binary.
-- Kill requests are verified server-side on every request — the frontend flag is UX only.
-
----
-
-## Manual Installation
-
-If you prefer to install manually:
+## Update
 
 ```bash
-# amd64
-curl -L https://github.com/knnedy/procstream/releases/latest/download/procstream_linux_amd64.tar.gz | tar -xz
-sudo mv procstream /usr/local/bin/
-
-# arm64 (Raspberry Pi, ARM servers)
-curl -L https://github.com/knnedy/procstream/releases/latest/download/procstream_linux_arm64.tar.gz | tar -xz
-sudo mv procstream /usr/local/bin/
+procstream update      # asks first; -y skips the question
 ```
 
----
+It checks the download against the release's `checksums.txt` before replacing the binary. If
+you installed to `/usr/local/bin`, run it with `sudo`. Coming from v0.2: the web dashboard is
+gone; ProcStream is a terminal app from v0.3 on.
 
-## Building from Source
-
-**Requirements**
-
-- Go 1.22+
-- Node.js 18+
-- pnpm
-
-```bash
-git clone https://github.com/knnedy/procstream.git
-cd procstream
-make build
-./bin/procstream
-```
-
----
-
-## Verifying Downloads
-
-```bash
-curl -L https://github.com/knnedy/procstream/releases/download/v0.1.0/checksums.txt -o checksums.txt
-sha256sum -c checksums.txt
-```
-
----
-
-## Updating
-
-```bash
-procstream update      # asks before installing; -y skips the question
-```
-
-It downloads the latest release and checks it against `checksums.txt` before replacing the binary. If you installed to `/usr/local/bin`, run it with `sudo`.
-
-## Uninstalling
+## Uninstall
 
 ```bash
 sudo rm /usr/local/bin/procstream
 ```
 
----
+## Build from source
 
-## Tech Stack
+Go 1.27 or newer. No cgo, ever.
 
-| Layer        | Technology                                                   |
-| ------------ | ------------------------------------------------------------ |
-| Backend      | Go, `net/http`, `coder/websocket`, `gopsutil/v4`, `lipgloss` |
-| Frontend     | Next.js 16, TypeScript, Tailwind CSS, shadcn/ui, Recharts    |
-| Distribution | Single binary via `go:embed`                                 |
-
----
+```bash
+git clone https://github.com/knnedy/procstream.git
+cd procstream
+make build     # bin/procstream
+make check     # format, vet, tests, and macOS and Windows builds
+```
 
 ## License
 
-MIT © 2026 [knnedy](https://github.com/knnedy) — see [LICENSE](LICENSE) for details.
+MIT © 2026 [knnedy](https://github.com/knnedy). See [LICENSE](LICENSE).
