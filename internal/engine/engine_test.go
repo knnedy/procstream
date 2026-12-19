@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"math"
+	"runtime"
 	"testing"
 	"time"
 
@@ -125,6 +126,24 @@ func TestProcessCPUIsFromDeltasNotLifetime(t *testing.T) {
 	near(t, "cpu%", snap.Procs[0].CPU, 50) // 1s of CPU in 2s = 50% of a core; lifetime average would be ~1%
 	if f.Calls["Cmdline"] != 1 {
 		t.Fatalf("cmdline read %d times, want once per process", f.Calls["Cmdline"])
+	}
+}
+
+func TestABrandNewProcessNeverBeatsEveryCore(t *testing.T) {
+	// Started 1 ms before the scan with 2 s of CPU (start times are coarse): not 200000%.
+	e, clock := procEngine([]collector.Frame{
+		{Procs: []collector.Proc{{PID: 1, Start: t0.Add(-time.Hour).UnixMilli(), Name: "init"}}},
+		{Procs: []collector.Proc{{PID: 9, Start: t0.Add(2*time.Second - time.Millisecond).UnixMilli(), CPUTime: 2, Name: "rustc"}}},
+	})
+	ctx := context.Background()
+	f := e.c.(*collector.Fake)
+	f.System(ctx)
+	e.SampleProcs(ctx)
+	*clock = clock.Add(2 * time.Second)
+	f.System(ctx)
+	snap, _ := e.SampleProcs(ctx)
+	if v, _ := snap.Procs[0].CPU.Get(); v > 100*float64(runtime.NumCPU()) {
+		t.Fatalf("new process CPU %.0f%% is more than the machine has", v)
 	}
 }
 

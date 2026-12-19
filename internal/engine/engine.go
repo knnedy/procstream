@@ -3,6 +3,7 @@ package engine
 
 import (
 	"context"
+	"runtime"
 	"sync"
 	"time"
 
@@ -201,6 +202,7 @@ func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
 	dt := now.Sub(e.prevProcsAt).Seconds()
 	snap := ProcSnapshot{At: now, Gap: gap, Procs: make([]ProcSample, 0, len(raw))}
 	next := make(map[collector.Key]procPrev, len(raw))
+	ceiling := 100 * float64(max(runtime.NumCPU(), len(e.LatestSystem().Cores))) // no process can beat every core
 	for _, p := range raw {
 		k := p.Key()
 		ps := ProcSample{Key: k, PPID: p.PPID, Name: p.Name, User: p.User, UID: p.UID, RSS: p.RSS, Threads: p.Threads}
@@ -209,11 +211,11 @@ func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
 		case gap:
 			ps.CPU = metric.Unavailable("gap in sampling")
 		case seen && dt > 0:
-			ps.CPU = metric.Of(max(0, (p.CPUTime-prev.cpuTime)/dt*100))
+			ps.CPU = metric.Of(min(ceiling, max(0, (p.CPUTime-prev.cpuTime)/dt*100)))
 		case !e.prevProcsAt.IsZero() && p.Start >= e.prevProcsAt.UnixMilli():
 			// Started since the last scan: its whole CPU time belongs to this interval.
 			life := float64(now.UnixMilli()-p.Start) / 1000
-			ps.CPU = metric.Of(max(0, p.CPUTime/max(life, 0.001)*100))
+			ps.CPU = metric.Of(min(ceiling, max(0, p.CPUTime/max(life, 0.001)*100)))
 		default:
 			ps.CPU = metric.Unavailable("warming up")
 		}
