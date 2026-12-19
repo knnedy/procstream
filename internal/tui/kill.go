@@ -250,6 +250,14 @@ func (m *Model) targetLines(k *killState, verb string) [][]seg {
 			plan = "Ends them at once: Windows has no gentle way to ask."
 		}
 		add(seg{plan, m.st(th.Sub)})
+		if svc := sharedService(k.targets); svc != "" { // killing it may just bring it back
+			how := "systemctl stop " + svc
+			if k.targets[0].UserService {
+				how = "systemctl --user stop " + svc
+			}
+			add(seg{"Run by the " + svc + " service, which may restart it.", m.st(th.Muted)})
+			add(seg{how, m.bold(th.Sub)}, seg{" keeps it down.", m.st(th.Muted)})
+		}
 	}
 	if len(k.refused) > 0 {
 		why := map[string]bool{}
@@ -334,4 +342,16 @@ func plural(n int, one, many string) string {
 		return "1 " + one
 	}
 	return strconv.Itoa(n) + " " + many
+}
+
+// sharedService is the systemd service every target runs in, or "" when they differ.
+func sharedService(ps []engine.ProcSample) string {
+	svc := ""
+	for i, p := range ps {
+		if p.Service == "" || (i > 0 && p.Service != svc) {
+			return ""
+		}
+		svc = p.Service
+	}
+	return svc
 }

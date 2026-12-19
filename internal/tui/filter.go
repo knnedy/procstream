@@ -57,6 +57,13 @@ func parseTerm(word string) (func(engine.ProcSample) bool, bool) {
 			return func(p engine.ProcSample) bool { return strings.Contains(strings.ToLower(p.Name), val) }, true
 		case "cmd":
 			return func(p engine.ProcSample) bool { return strings.Contains(strings.ToLower(p.Cmd), val) }, true
+		case "service", "svc":
+			return func(p engine.ProcSample) bool { return strings.Contains(strings.ToLower(p.Service), val) }, true
+		case "container", "ctr":
+			if val == "any" || val == "*" {
+				return func(p engine.ProcSample) bool { return p.Container != "" }, true
+			}
+			return func(p engine.ProcSample) bool { return strings.Contains(strings.ToLower(p.Container), val) }, true
 		case "state":
 			return func(p engine.ProcSample) bool { return strings.HasPrefix(p.State.String(), val) }, true
 		case "pid":

@@ -150,6 +150,7 @@ func TestShot(t *testing.T) {
 		{"palette", 160, 48, func(m *Model) { press(m, ":") }, nil},
 		{"palettego", 120, 30, func(m *Model) { press(m, ":"); typeText(m, "go -5m") }, nil},
 		{"palette", 80, 24, func(m *Model) { press(m, ":"); typeText(m, "so") }, nil},
+		{"service", 160, 48, func(m *Model) { pick(m, "NetworkManager"); press(m, "x") }, nil},
 		{"spike", 160, 48, func(m *Model) { press(m, "N", "m", "a", "N") }, nil},
 		{"compare", 160, 48, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
 		{"compare", 80, 24, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},

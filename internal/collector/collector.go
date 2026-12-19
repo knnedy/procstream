@@ -95,6 +95,9 @@ type Proc struct {
 	State   State // StateUnknown where the OS gives no cheap way to read it
 	// Cumulative bytes read and written (storage on Linux, all I/O on Windows), or why not.
 	DiskRead, DiskWrite metric.Value
+	Service             string // systemd unit without ".service" (Linux), else empty
+	UserService         bool   // the unit is the user's, not the system's
+	Container           string // "docker 3f2a9c1b12ab", "podman …", "kubernetes …"; empty if none
 }
 
 // State is what a process is doing, as the kernel reports it.

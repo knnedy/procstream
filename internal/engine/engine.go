@@ -74,6 +74,9 @@ type ProcSample struct {
 	Cmd     string
 	// Bytes per second read and written over the last interval, or why not.
 	DiskRead, DiskWrite metric.Value
+	Service             string // systemd unit (Linux), empty when none
+	UserService         bool
+	Container           string // e.g. "docker 3f2a9c1b12ab"; empty when none
 }
 
 // Disk is read plus write, available only when both are.
@@ -252,7 +255,8 @@ func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
 	ceiling := 100 * float64(max(runtime.NumCPU(), len(e.LatestSystem().Cores))) // no process can beat every core
 	for _, p := range raw {
 		k := p.Key()
-		ps := ProcSample{Key: k, PPID: p.PPID, Name: p.Name, User: p.User, UID: p.UID, RSS: p.RSS, Threads: p.Threads, State: p.State}
+		ps := ProcSample{Key: k, PPID: p.PPID, Name: p.Name, User: p.User, UID: p.UID, RSS: p.RSS, Threads: p.Threads, State: p.State,
+			Service: p.Service, UserService: p.UserService, Container: p.Container}
 		prev, seen := e.prevProcs[k]
 		switch {
 		case gap:

@@ -137,7 +137,7 @@ Header; the what's wrong line; four tiles of 20 columns showing value, one fact 
   then without COMMAND (DISK, then THR, kept if they fit); compact is PID, NAME, USER, MEM, CPU%,
   history. DISK/s appears only once some process's I/O can be read.
 - **DISK/s:** read plus write per second in `disk`; under 1 KiB `0` in `faint`; unreadable `-` in
-  `faint`, the reason in details (`disk  n/a: another user's process (needs root)`), never a fake 0.
+  `faint`, the reason in details (`disk  n/a: needs root (another user's)`), never a fake 0.
   Details show `disk  read 614 KiB/s · write 19 MiB/s`, `idle`, and `(3 of 5 readable)` for a part.
   Linux /proc/PID/io (storage bytes; own processes, all as root, never attempted otherwise);
   Windows counts all I/O, network included; macOS cannot read it without CGO and says so.
@@ -149,6 +149,12 @@ Header; the what's wrong line; four tiles of 20 columns showing value, one fact 
 - **User:** root and other users in `time`, as a reminder that kill asks first.
 - **LAST 2 MIN:** that process's CPU on a square-root scale, in one colour per row (its current load's).
 - **Selection:** follows the process (pid + start time), never the row index.
+- **Service and container (Linux):** read once per process from its cgroup. Details show
+  `service  NetworkManager (system)` or `(user)`, and `container  docker 3f2a9c1b12ab` (podman,
+  kubernetes, lxc, machine too), for a group only when every member shares it. Filter terms
+  `service:` / `svc:` and `container:` / `ctr:` (`container:any` for any). Killing a service's
+  process adds "Run by the NetworkManager service, which may restart it." and, in bold,
+  `systemctl stop NetworkManager` (`--user` for user services) "keeps it down."
 - **Follow (`f`):** pins the selected process or group (with its open children) above the sorted
   rows, kept selected so the details panel tracks it; a filter never hides it. The title says
   `following pipewire` (amber in rewind). When it exits, the row stays, muted:

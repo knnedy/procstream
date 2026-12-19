@@ -40,7 +40,7 @@ func (m *Model) helpGroups() []helpGroup {
 		}},
 		{title: "Filter", now: m.tbl.v.filter != "", keys: [][2]string{
 			{"cpu>50", "percent of one core"}, {"mem>1G", "also K M G, <"}, {"user:root", "pid:1,2 threads>100"},
-			{"state:zombie", "name: cmd:"}, {"!term", "negate a term"},
+			{"state:zombie", "name: cmd:"}, {"svc:nginx", "container:any"}, {"!term", "negate a term"},
 		}},
 	}
 	if !m.opts.NoMouse {

@@ -29,8 +29,11 @@ type procCache struct {
 }
 
 type procMeta struct {
-	name string
-	uid  int32
+	name    string
+	uid     int32
+	service string
+	userSvc bool
+	ctr     string
 }
 
 var linuxProcs = &procCache{meta: map[Key]procMeta{}, page: uint64(os.Getpagesize())}
@@ -91,9 +94,11 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 					m.uid = int32(sys.Uid)
 				}
 			}
+			m.service, m.userSvc, m.ctr = placement(e.Name()) // a cgroup rarely changes: read once
 			c.meta[k] = m
 		}
 		p.Name, p.UID = m.name, m.uid
+		p.Service, p.UserService, p.Container = m.service, m.userSvc, m.ctr
 		if m.uid >= 0 {
 			p.User = g.users.name(m.uid)
 		}
@@ -235,7 +240,7 @@ func Identify(pid int32) (int64, error) {
 }
 
 // noIO is why another user's disk I/O is missing.
-var noIO = metric.Unavailable("another user's process (needs root)")
+var noIO = metric.Unavailable("needs root (another user's)")
 
 var ioDenied = metric.Unavailable("not readable")
 

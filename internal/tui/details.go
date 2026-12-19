@@ -267,6 +267,16 @@ func (m *Model) detailFacts(r row, snap engine.ProcSnapshot, now time.Time) [][2
 	if d := m.diskFact(r); d != "" {
 		out = append(out, [2]string{"disk", d})
 	}
+	if svc := sharedService(r.members); svc != "" {
+		kind := " (system)"
+		if r.members[0].UserService {
+			kind = " (user)"
+		}
+		out = append(out, [2]string{"service", svc + kind})
+	}
+	if ctr := sharedContainer(r.members); ctr != "" {
+		out = append(out, [2]string{"container", ctr})
+	}
 	start := r.key.Start
 	ppid := int32(-1)
 	if len(r.members) > 0 {
@@ -402,4 +412,16 @@ func (m *Model) diskFact(r row) string {
 		out += fmt.Sprintf(" (%d of %d readable)", n, len(r.members))
 	}
 	return out
+}
+
+// sharedContainer is the container every member runs in, or "" when they differ or none.
+func sharedContainer(ps []engine.ProcSample) string {
+	c := ""
+	for i, p := range ps {
+		if p.Container == "" || (i > 0 && p.Container != c) {
+			return ""
+		}
+		c = p.Container
+	}
+	return c
 }

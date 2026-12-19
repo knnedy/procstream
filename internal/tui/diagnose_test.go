@@ -141,7 +141,7 @@ func TestBusyDiskNamesWhoIsDoingIt(t *testing.T) {
 		{Key: collector.Key{PID: 60, Start: 1}, PPID: 1, Name: "firefox", User: "dev", UID: 1000, CPU: metric.Of(5),
 			DiskRead: metric.Of(0), DiskWrite: metric.Of(mib)},
 		{Key: collector.Key{PID: 70, Start: 1}, PPID: 1, Name: "updatedb", User: "root", UID: 0, CPU: metric.Of(5),
-			DiskRead: metric.Unavailable("another user's process (needs root)"), DiskWrite: metric.Unavailable("x")},
+			DiskRead: metric.Unavailable("needs root (another user's)"), DiskWrite: metric.Unavailable("x")},
 	}
 	var hist []engine.SystemSample
 	for s := 0; s < 10; s++ {
@@ -160,7 +160,7 @@ func TestBusyDiskNamesWhoIsDoingIt(t *testing.T) {
 	if got := m.diskFact(r); got != "read 2.0 MiB/s · write 60 MiB/s" {
 		t.Errorf("details: %q", got)
 	}
-	if got := m.diskFact(procRow(procs[2], "dev")); got != "n/a: another user's process (needs root)" {
+	if got := m.diskFact(procRow(procs[2], "dev")); got != "n/a: needs root (another user's)" {
 		t.Errorf("unreadable says why: %q", got)
 	}
 }

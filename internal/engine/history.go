@@ -66,6 +66,9 @@ type procInfo struct {
 	user     string
 	uid      int32
 	cmd      string
+	service  string
+	userSvc  bool
+	ctr      string
 	lastSeen time.Time
 	peakCPU  float32 // highest CPU% seen, for deciding which events are worth showing
 	peakRSS  uint64
@@ -139,7 +142,8 @@ func (h *history) addSnapshot(snap ProcSnapshot) []Event {
 			h.nextID++
 			id = h.nextID
 			h.ids[p.Key] = id
-			h.info[id] = &procInfo{key: p.Key, ppid: p.PPID, name: p.Name, user: p.User, uid: p.UID, cmd: p.Cmd}
+			h.info[id] = &procInfo{key: p.Key, ppid: p.PPID, name: p.Name, user: p.User, uid: p.UID, cmd: p.Cmd,
+				service: p.Service, userSvc: p.UserService, ctr: p.Container}
 		}
 		in := h.info[id]
 		in.lastSeen = snap.At
@@ -206,6 +210,7 @@ func (h *history) expand(st storedSnap) ProcSnapshot {
 		}
 		out.Procs = append(out.Procs, ProcSample{
 			Key: in.key, PPID: in.ppid, Name: in.name, User: in.user, UID: in.uid, Cmd: in.cmd,
+			Service: in.service, UserService: in.userSvc, Container: in.ctr,
 			CPU: cpu, RSS: uint64(r.rssKiB) * 1024, Threads: r.threads(), State: r.state(),
 			DiskRead: unf32(r.read, "not recorded"), DiskWrite: unf32(r.write, "not recorded"),
 		})
