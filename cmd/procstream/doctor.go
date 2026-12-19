@@ -135,6 +135,9 @@ func doctor(w io.Writer, c collector.Collector) int {
 	if io < n && ioWhy != "" {
 		ioDetail += "; others: " + ioWhy
 	}
+	if runtime.GOOS == "windows" {
+		ioDetail += " (Windows counts network with disk here, so the column is I/O/s)"
+	}
 	r.line(io > 0, "disk I/O", ioDetail)
 	if runtime.GOOS == "linux" {
 		r.line(true, "services", fmt.Sprintf("%d processes in a systemd service, %d in a container", svc, ctr))

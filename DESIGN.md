@@ -140,7 +140,12 @@ Header; the what's wrong line; four tiles of 20 columns showing value, one fact 
   `faint`, the reason in details (`disk  n/a: needs root (another user's)`), never a fake 0.
   Details show `disk  read 614 KiB/s · write 19 MiB/s`, `idle`, and `(3 of 5 readable)` for a part.
   Linux /proc/PID/io (storage bytes; own processes, all as root, never attempted otherwise);
-  Windows counts all I/O, network included; macOS cannot read it without CGO and says so.
+  writes later cancelled (a temp file deleted before it reached disk) are taken off, the counter
+  never running backwards; network filesystems (NFS, SMB) are not counted. Windows counts all
+  I/O, network included, so there the column is `I/O/s`, details say `i/o`, and the disk line
+  never names a culprit from it. macOS cannot read it without CGO and says so.
+- **Always sampled (decided 2026-12-20):** ~3 ms per 2 s scan, even when no view shows it, so
+  rewind can answer who hammered the disk earlier and the disk line can name who now.
 - **Grouping:** by app by default (`▸ firefox 9` with summed CPU, memory and threads). `a` toggles,
   `t` tree, `enter` opens a group.
 - **Sorting:** CPU descending by default; the sort column title is `accent` with `▾`/`▴`. `s` cycles

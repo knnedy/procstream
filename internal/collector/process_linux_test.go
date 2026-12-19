@@ -116,7 +116,7 @@ func TestLinuxStateLetters(t *testing.T) {
 
 func TestOwnProcessDiskIOCounts(t *testing.T) {
 	path := "/proc/" + strconv.Itoa(os.Getpid()) + "/io"
-	_, w0, ok := readIO(path)
+	_, w0, _, ok := readIO(path)
 	if !ok {
 		t.Fatal("our own io must be readable")
 	}
@@ -128,13 +128,29 @@ func TestOwnProcessDiskIOCounts(t *testing.T) {
 	f.Write(make([]byte, 1<<20))
 	f.Sync() // write_bytes counts what reaches storage, so flush it
 	f.Close()
-	if _, w1, _ := readIO(path); w1 < w0+1<<20 {
+	if _, w1, _, _ := readIO(path); w1 < w0+1<<20 {
 		t.Skipf("write_bytes went %v -> %v; tmpfs does not count as disk", w0, w1)
 	}
 	procs, _ := NewGopsutil().Processes(context.Background())
 	for _, p := range procs {
 		if p.PID == 1 && os.Geteuid() != 0 && p.DiskRead.OK() {
 			t.Error("init's io is another user's: it must say why, not read")
+		}
+	}
+}
+
+func TestCancelledWritesDoNotCount(t *testing.T) {
+	var m procMeta
+	steps := []struct{ w, c, want float64 }{
+		{100, 20, 80},  // first read: what was not cancelled
+		{150, 20, 130}, // 50 more written
+		{150, 90, 130}, // a temp file dropped: never runs backwards
+		{400, 90, 380},
+		{450, 300, 380}, // more cancelled than written this time
+	}
+	for i, s := range steps {
+		if got := m.netWrites(s.w, s.c); got != s.want {
+			t.Fatalf("step %d: got %v, want %v", i, got, s.want)
 		}
 	}
 }

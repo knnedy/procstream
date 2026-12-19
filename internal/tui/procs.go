@@ -2,6 +2,7 @@ package tui
 
 import (
 	"math"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -28,7 +29,24 @@ const (
 )
 
 func (s sortCol) title() string {
-	return [...]string{"CPU%", "MEM", "PID", "NAME", "USER", "THR", "DISK/s", "↗MEM"}[s]
+	return [...]string{"CPU%", "MEM", "PID", "NAME", "USER", "THR", ioTitle(), "↗MEM"}[s]
+}
+
+// ioIsDisk is false on Windows, whose per-process counters add network and device I/O to disk.
+var ioIsDisk = runtime.GOOS != "windows"
+
+func ioTitle() string {
+	if ioIsDisk {
+		return "DISK/s"
+	}
+	return "I/O/s"
+}
+
+func ioLabel() string {
+	if ioIsDisk {
+		return "disk"
+	}
+	return "i/o"
 }
 
 // descByDefault: numbers sort biggest first, text A to Z.

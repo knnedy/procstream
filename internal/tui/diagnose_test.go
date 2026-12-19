@@ -163,4 +163,15 @@ func TestBusyDiskNamesWhoIsDoingIt(t *testing.T) {
 	if got := m.diskFact(procRow(procs[2], "dev")); got != "n/a: needs root (another user's)" {
 		t.Errorf("unreadable says why: %q", got)
 	}
+
+	ioIsDisk = false // Windows: a process's I/O includes its network, so it cannot be blamed for the disk
+	defer func() { ioIsDisk = true }()
+	m.diag = diagState{}
+	tag, segs = m.diagnose(hist[len(hist)-1], hist, procs)
+	if got := text(segs); tag != "DISK" || strings.Contains(got, "rsync") {
+		t.Fatalf("%s %q", tag, got)
+	}
+	if m.diag.culprit.PID != 0 || byDisk.title() != "I/O/s" {
+		t.Error(byDisk.title())
+	}
 }

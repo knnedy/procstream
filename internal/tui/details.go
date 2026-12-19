@@ -265,7 +265,7 @@ func (m *Model) detailFacts(r row, snap engine.ProcSnapshot, now time.Time) [][2
 	}
 	out = append(out, [2]string{"threads", strconv.Itoa(int(r.threads))})
 	if d := m.diskFact(r); d != "" {
-		out = append(out, [2]string{"disk", d})
+		out = append(out, [2]string{ioLabel(), d})
 	}
 	if svc := sharedService(r.members); svc != "" {
 		kind := " (system)"

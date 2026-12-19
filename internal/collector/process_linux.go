@@ -34,6 +34,22 @@ type procMeta struct {
 	service string
 	userSvc bool
 	ctr     string
+	wRaw    float64 // last write_bytes and cancelled_write_bytes read
+	cRaw    float64
+	wNet    float64 // writes that were not cancelled: only grows
+	ioSeen  bool
+}
+
+// netWrites keeps a write counter without bytes the kernel counted, then dropped before
+// they reached the disk (a temp file deleted or truncated); it never runs backwards.
+func (m *procMeta) netWrites(w, cancelled float64) float64 {
+	if !m.ioSeen {
+		m.wNet, m.ioSeen = max(0, w-cancelled), true
+	} else if d := (w - m.wRaw) - (cancelled - m.cRaw); d > 0 {
+		m.wNet += d
+	}
+	m.wRaw, m.cRaw = w, cancelled
+	return m.wNet
 }
 
 var linuxProcs = &procCache{meta: map[Key]procMeta{}, page: uint64(os.Getpagesize())}
@@ -104,8 +120,9 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 		}
 		p.DiskRead, p.DiskWrite = noIO, noIO
 		if c.root || (m.uid >= 0 && uint32(m.uid) == c.uid) { // others' io is unreadable: never try
-			if r, w, ok := readIO("/proc/" + e.Name() + "/io"); ok {
-				p.DiskRead, p.DiskWrite = metric.Of(r), metric.Of(w)
+			if r, w, cw, ok := readIO("/proc/" + e.Name() + "/io"); ok {
+				p.DiskRead, p.DiskWrite = metric.Of(r), metric.Of(m.netWrites(w, cw))
+				c.meta[k] = m
 			} else {
 				p.DiskRead, p.DiskWrite = ioDenied, ioDenied // setuid programs refuse even their owner
 			}
@@ -244,13 +261,12 @@ var noIO = metric.Unavailable("needs root (another user's)")
 
 var ioDenied = metric.Unavailable("not readable")
 
-// readIO reads storage bytes (read_bytes, write_bytes) from /proc/PID/io.
-func readIO(path string) (float64, float64, bool) {
+// readIO reads storage bytes (read_bytes, write_bytes, cancelled_write_bytes) from /proc/PID/io.
+func readIO(path string) (r, w, cancelled float64, ok bool) {
 	b, err := os.ReadFile(path)
 	if err != nil {
-		return 0, 0, false
+		return 0, 0, 0, false
 	}
-	var r, w float64
 	found := 0
 	for _, line := range strings.Split(string(b), "\n") {
 		k, v, ok := strings.Cut(line, ": ")
@@ -266,7 +282,9 @@ func readIO(path string) (float64, float64, bool) {
 			r, found = n, found+1
 		case "write_bytes":
 			w, found = n, found+1
+		case "cancelled_write_bytes":
+			cancelled = n
 		}
 	}
-	return r, w, found == 2
+	return r, w, cancelled, found == 2
 }

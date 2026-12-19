@@ -225,7 +225,7 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 				verb, rate = "writing", w
 			}
 			out := []seg{{"the disk is busy " + verb + " ", m.st(th.Sub)}, {draw.Bytes(rate) + "/s", m.bold(th.Disk)}}
-			if f := top(fams, func(f *family) float64 { return f.disk }); f != nil && f.disk >= 0.3*(r+w) {
+			if f := top(fams, func(f *family) float64 { return f.disk }); ioIsDisk && f != nil && f.disk >= 0.3*(r+w) {
 				d.culprit = f.root.Key // names who only when it is most of the traffic we can see
 				out = append(out, seg{dot + "mostly ", muted})
 				out = append(out, m.familyName(f)...)

@@ -104,8 +104,8 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    wl-copy/xclip/pbcopy/clip fallback), [x] ports and open files (o; :port lookup built, opens from the palette), [x] help, [x] command palette (with :port, go, pid).
 8. new readings, collector first: [x] temperatures, [x] battery, [x] per-process disk I/O, [x] Linux
    service/container per process. Each per OS or reported unavailable.
-   Open decision: per-process I/O costs ~3 ms per 2 s scan (159 own processes) even when no
-   view shows it; reading it only when needed means the TUI telling the collector. Asked, not done.
+   Decided 2026-12-20: per-process I/O is always sampled (~3 ms per 2 s scan) so rewind keeps it;
+   cancelled writes are taken off on Linux; Windows shows I/O/s and names no disk culprit.
 9. [x] motion (--no-motion option ready; the flag comes with item 10): 150 ms ease-out on big numbers and meters, max 30 fps, no redraw when nothing
    changed, --no-motion.
 10. [x] flags and commands: --interval --theme --color --filter --sort --tree --pid --history

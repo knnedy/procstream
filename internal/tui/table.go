@@ -104,7 +104,7 @@ func (m *Model) columns(l layout, width int) []column {
 		}
 		return []seg{{fmt.Sprintf("%.1f", r.cpu), m.st(m.cpuColor(r.cpu))}}
 	}}
-	disk := column{"DISK/s", 8, true, func(r row) []seg {
+	disk := column{ioTitle(), 8, true, func(r row) []seg {
 		switch {
 		case math.IsNaN(r.disk):
 			return []seg{{"-", m.st(th.Faint)}} // not readable: said in details, never a fake 0
