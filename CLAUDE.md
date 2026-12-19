@@ -33,3 +33,13 @@ Cross-platform terminal system monitor (Linux, macOS, Windows). One pure Go bina
 ## Git
 
 - Commit messages must not include Co-Authored-By, "Generated with Claude Code", Claude-Session, or any AI attribution trailer.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues for knnedy/procstream (via `gh`). See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
