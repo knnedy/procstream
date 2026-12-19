@@ -3,6 +3,8 @@ package tui
 import (
 	"context"
 	"os"
+	"os/user"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -18,13 +20,20 @@ import (
 // ProcStream itself. Its terminate records what it was asked to kill and signals nothing.
 func killModel(t *testing.T) (*Model, *[]collector.Key) {
 	t.Helper()
-	me := int32(os.Getuid())
+	me, who := int32(os.Getuid()), "dev"
+	if runtime.GOOS == "windows" { // no numeric uid: the owner is the account name
+		u, err := user.Current()
+		if err != nil {
+			t.Skip(err)
+		}
+		who = u.Username
+	}
 	procs := []collector.Proc{
 		{PID: 1, Start: 1, Name: "init", UID: 0, User: "root", RSS: 10 << 20},
 		{PID: 300, Start: 3, PPID: 1, Name: "sshd", UID: 0, User: "root", RSS: 8 << 20},
-		{PID: 400, Start: 4, PPID: 1, Name: "editor", UID: me, User: "dev", RSS: 300 << 20},
-		{PID: 401, Start: 5, PPID: 400, Name: "editor", UID: me, User: "dev", RSS: 100 << 20},
-		{PID: int32(os.Getpid()), Start: 6, PPID: 1, Name: "procstream", UID: me, User: "dev", RSS: 20 << 20},
+		{PID: 400, Start: 4, PPID: 1, Name: "editor", UID: me, User: who, RSS: 300 << 20},
+		{PID: 401, Start: 5, PPID: 400, Name: "editor", UID: me, User: who, RSS: 100 << 20},
+		{PID: int32(os.Getpid()), Start: 6, PPID: 1, Name: "procstream", UID: me, User: who, RSS: 20 << 20},
 	}
 	var frames []collector.Frame
 	for s := range 3 {
@@ -49,7 +58,7 @@ func killModel(t *testing.T) (*Model, *[]collector.Key) {
 		return out
 	}
 	m.Update(tea.WindowSizeMsg{Width: 160, Height: 48})
-	m.tbl.v.me = "dev"
+	m.tbl.v.me = who
 	content(m)
 	return m, &killed
 }
@@ -77,7 +86,7 @@ func TestKillAGroupAsksThenKillsEveryMember(t *testing.T) {
 	selectName(t, m, "editor")
 	press(m, "x")
 	out := content(m)
-	for _, want := range []string{"Kill", "editor · 2 processes", "400 MiB", "SIGTERM, then SIGKILL after 3 s", "y  kill 2", "n  cancel"} {
+	for _, want := range []string{"Kill", "editor · 2 processes", "400 MiB", killPlan(), "y  kill 2", "n  cancel"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("confirmation lacks %q", want)
 		}
@@ -92,6 +101,14 @@ func TestKillAGroupAsksThenKillsEveryMember(t *testing.T) {
 	if !strings.Contains(content(m), "editor · 2 processes: 2 exited") {
 		t.Fatal("the outcome is reported")
 	}
+}
+
+// killPlan is how the confirmation says it will stop them, which differs on Windows.
+func killPlan() string {
+	if runtime.GOOS == "windows" {
+		return "Ends them at once"
+	}
+	return "SIGTERM, then SIGKILL after 3 s"
 }
 
 func TestKillingRootNeedsATypedYes(t *testing.T) {
@@ -163,6 +180,9 @@ func useFakeActs(m *Model) *fakeActs {
 		return nil
 	}
 	m.acts.priorityOf = func(k collector.Key) (int, error) { return f.nice[k], nil }
+	m.acts.priorities = func() []procctl.Priority { // nice levels, as Unix offers them
+		return []procctl.Priority{{Value: 19, Label: "19  lowest"}, {Value: 10, Label: "10  low"}, {Value: 5, Label: "5"}, {Value: 0, Label: "0  normal"}, {Value: -10, Label: "−10  high"}}
+	}
 	return f
 }
 

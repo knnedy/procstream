@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -55,6 +56,9 @@ func TestOpenSaysWhenTheOSHidesIt(t *testing.T) {
 }
 
 func TestDetailsListPortsTheProcessListensOn(t *testing.T) {
+	if runtime.GOOS == "darwin" {
+		t.Skip("macOS needs lsof for ports, too slow to run every 5 s: details leave them to o")
+	}
 	m, _ := killModel(t)
 	m.inspect = fakeInspect
 	press(m, "a") // every process, so editor is one process

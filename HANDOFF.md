@@ -129,7 +129,7 @@ Decisions (2026-12-19):
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery, per-process disk I/O, services and containers done; item 8 complete; 9 motion, 10 flags and doctor done; next item 11 verification. README still describes the v0.2 web dashboard: rewrite with the release. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery, per-process disk I/O, services and containers done; item 8 complete; 9 motion, 10 flags and doctor done; 11 verification started: the first push in a while showed macOS/Windows test failures (Unix-shaped fixtures, timer precision, locale), fixed but unconfirmed until CI reruns. README still describes the v0.2 web dashboard: rewrite with the release. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

@@ -52,16 +52,23 @@ func TestSlowSubscriberGetsOneMergedUpdate(t *testing.T) {
 }
 
 func TestIdleSamplesLess(t *testing.T) {
-	busy, fb := fastEngine()
+	// 40 ms steps: Windows timers tick every ~16 ms, so 5 ms steps run late and blur the ratio
+	slow := func() (*Engine, *collector.Fake) {
+		f := &collector.Fake{Frames: []collector.Frame{{System: sys(0, 1, 10, 0)}}}
+		return New(f, Config{SystemEvery: 40 * time.Millisecond, ProcsEvery: 80 * time.Millisecond}), f
+	}
+	busy, fb := slow()
 	_, c1 := busy.Subscribe(Want{System: true})
 	defer c1()
-	idle, fi := fastEngine()
+	idle, fi := slow()
 	_, c2 := idle.Subscribe(Want{System: true})
 	defer c2()
 	idle.SetIdle(true)
-	runFor(busy, 100*time.Millisecond)
-	runFor(idle, 100*time.Millisecond)
-	if fi.Calls["System"]*3 > fb.Calls["System"] {
+	done := make(chan bool)
+	go func() { runFor(busy, 800*time.Millisecond); done <- true }()
+	runFor(idle, 800*time.Millisecond)
+	<-done
+	if fi.Calls["System"]*2 > fb.Calls["System"] { // about 5 vs 20 here; 1 in 5 by design
 		t.Fatalf("idle sampled %d times vs %d awake", fi.Calls["System"], fb.Calls["System"])
 	}
 }

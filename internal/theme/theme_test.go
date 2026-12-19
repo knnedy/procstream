@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -181,6 +182,9 @@ func TestUnicodeLocale(t *testing.T) {
 		{map[string]string{}, true},
 	}
 	for _, c := range cases {
+		if runtime.GOOS == "windows" {
+			c.want = true // Windows terminals are UTF-8 whatever the variables say
+		}
 		if got := UnicodeLocale(env(c.env)); got != c.want {
 			t.Errorf("%v: %v, want %v", c.env, got, c.want)
 		}
