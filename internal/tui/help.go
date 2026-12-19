@@ -48,7 +48,7 @@ func (m *Model) helpGroups() []helpGroup {
 			{"click", "select, open a chart"}, {"wheel", "scroll the list"}, {"drag", "scrub the history"},
 		}})
 	}
-	return append(gs, helpGroup{title: "Anywhere", keys: [][2]string{{"esc", "close, clear, back"}, {"?", "this help"}, {"q", "quit"}}})
+	return append(gs, helpGroup{title: "Anywhere", keys: [][2]string{{"esc", "close, clear, back"}, {":", "commands: port, go, pid"}, {"?", "this help"}, {"q", "quit"}}})
 }
 
 // helpKey handles a key while help is open: it scrolls or closes.

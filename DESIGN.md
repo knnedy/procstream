@@ -234,6 +234,16 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 - **Ports in details:** a `listens  3000, 8080` fact for the selected process, re-read every 5 s
   only while the details panel shows it (Linux and Windows; on macOS only `o` reads it, as lsof is
   too heavy to poll).
+- **Command palette (`:`):** frame in `accent` a sixth of the way down, `: text` with a block
+  cursor, then up to 10 matches: name in bold, what it does in `sub`, its key in `accent` on the
+  right so the palette teaches the keys. Ranking: name prefix, then word prefix or initials (`sg` is
+  sort growth), then letters in order. A command with a key replays that key, so both always agree.
+  Commands with an argument preview it: `port 3000` (who listens, looked up once in the background,
+  then the list filters to `pid:…`, one row each, with a note naming them, or "nothing listens on
+  port 3000", or "held by another user's process; run ProcStream with sudo to see which"),
+  `pid 1234,5678`, `go 14:20` / `go -5m` (rewind, "history starts at …" when too early),
+  `filter …`, and `sort mem` and the other columns. Enter on one missing its argument waits for it.
+  `tab` completes, `↑` `↓` or `ctrl+n` `ctrl+p` choose, `esc` or backspace on empty closes.
 - **Help (`?`):** every key in groups (Move, View, Act, Rewind, Filter, Mouse, Anywhere), packed
   into up to three balanced columns (two at 80 wide, scrolling with `j` `k` when it does not fit),
   framed in `accent` and sized to its content. The group for the current mode is lit `accent` with

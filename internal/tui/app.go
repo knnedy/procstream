@@ -81,17 +81,19 @@ type Model struct {
 	note      note   // a short message in the key bar
 	comparing bool   // the compare overlay is open
 
-	tags      map[collector.Key]bool // processes tagged with space for one kill
-	kill      *killState             // the open kill confirmation
-	terminate func(context.Context, []collector.Key, time.Duration) []procctl.Result
-	action    *actionState // the open signal or renice overlay
-	copy      *copyState   // the open copy overlay
-	insp      *inspState   // the open "what it has open" overlay
-	help      *helpState   // the open help screen
-	inspect   func(context.Context, collector.Key) collector.Inspection
-	ports     portCache // the selected process's listening ports, for details
-	clip      func(string) (string, error)
-	acts      procActions
+	tags       map[collector.Key]bool // processes tagged with space for one kill
+	kill       *killState             // the open kill confirmation
+	terminate  func(context.Context, []collector.Key, time.Duration) []procctl.Result
+	action     *actionState // the open signal or renice overlay
+	copy       *copyState   // the open copy overlay
+	insp       *inspState   // the open "what it has open" overlay
+	help       *helpState   // the open help screen
+	palette    *paletteState
+	portOwners func(context.Context, uint32) ([]int32, bool, error)
+	inspect    func(context.Context, collector.Key) collector.Inspection
+	ports      portCache // the selected process's listening ports, for details
+	clip       func(string) (string, error)
+	acts       procActions
 }
 
 // New builds the model; th is the starting theme until the terminal reports its background.
@@ -100,7 +102,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect,
+		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect, portOwners: collector.PortOwners,
 	}
 }
 
@@ -137,6 +139,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.ports.key == msg.key {
 			m.ports.ports, m.dirty = msg.ports, true
 		}
+	case portOwnersMsg:
+		m.portReport(msg)
 	case copyDoneMsg:
 		m.say(copyReport(msg))
 	case actionDoneMsg:
@@ -240,6 +244,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if m.help != nil {
 		return m.helpKey(k)
 	}
+	if m.palette != nil {
+		return m.paletteKey(k)
+	}
 	if m.kill != nil {
 		return m.killKey(k)
 	}
@@ -255,6 +262,10 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	}
 	if k.String() == "?" {
 		m.help = &helpState{}
+		return nil
+	}
+	if k.String() == ":" && !m.comparing {
+		m.palette = &paletteState{}
 		return nil
 	}
 	if m.pending != "" {

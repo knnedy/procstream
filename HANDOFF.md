@@ -101,7 +101,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    chart and history bar, tiles/table/details at the cursor moment, mouse scrub.
 7. overlays: [x] kill (typed "yes" for risky targets, tagged with space), [x] signal and renice
    (adds procctl.Renice), [x] filter syntax (cpu>50 user:root), [x] follow (f), [x] copy (y, OSC 52 with
-   wl-copy/xclip/pbcopy/clip fallback), [x] ports and open files (o; :port lookup built, opens from the palette), [x] help, command palette.
+   wl-copy/xclip/pbcopy/clip fallback), [x] ports and open files (o; :port lookup built, opens from the palette), [x] help, [x] command palette (with :port, go, pid).
 8. new readings, collector first: temperatures, battery, per-process disk I/O, Linux
    service/container per process. Each per OS or reported unavailable.
 9. motion: 150 ms ease-out on big numbers and meters, max 30 fps, no redraw when nothing
@@ -127,7 +127,7 @@ Decisions (2026-12-19):
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help done; next command palette (:). `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; next item 8 new readings (temperatures, battery, per-process disk I/O, services, containers). `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

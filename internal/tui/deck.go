@@ -213,6 +213,8 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawKeys(c, l)
 	if m.help != nil {
 		m.drawHelp(c)
+	} else if m.palette != nil {
+		m.drawPalette(c)
 	} else if m.kill != nil {
 		m.drawKill(c)
 	} else if m.action != nil {
@@ -899,6 +901,8 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	switch {
 	case m.help != nil:
 		pairs = [][2]string{{"esc", "close"}}
+	case m.palette != nil:
+		pairs = [][2]string{{m.enterKey(), "run"}, {"tab", "complete"}, {or2Glyph(m.th.Glyph.Unicode, "↑ ↓", "up dn"), "choose"}, {"esc", "close"}}
 	case m.kill != nil || m.action != nil || m.copy != nil || m.insp != nil:
 		pairs = nil // the overlay shows its own keys
 	case m.comparing:
