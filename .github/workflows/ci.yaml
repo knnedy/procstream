@@ -31,6 +31,23 @@ jobs:
         run: |
           if [ "$RUNNER_OS" = Windows ]; then go test ./...; else go test -race ./...; fi
 
+      # The real binary on a real machine of each OS: doctor's report lands in the log for
+      # review; the core readings must work everywhere, and piped output must print a sample.
+      - name: run procstream (doctor, piped sample)
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          bin="./procstream-ci$(go env GOEXE)"
+          go build -o "$bin" ./cmd/procstream
+          "$bin" version
+          "$bin" doctor | tee doctor.txt
+          "$bin" | tee sample.txt
+          if grep -E '^  n/a  (CPU|memory|listed|CPU per process) ' doctor.txt; then
+            echo "a core reading is unavailable on $RUNNER_OS"; exit 1
+          fi
+          grep -q ' processes\.$' sample.txt
+
   build:
     runs-on: ubuntu-latest
     steps:
