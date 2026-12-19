@@ -60,6 +60,8 @@ type Model struct {
 	canvas *draw.Canvas
 	view   string
 	dirty  bool
+
+	tbl tableState
 }
 
 // New builds the model; th is the starting theme until the terminal reports its background.
@@ -68,7 +70,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true,
+		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(),
 	}
 }
 
@@ -118,13 +120,121 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.BlurMsg:
 		m.eng.SetIdle(true)
 	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "q", "ctrl+c":
-			return m, tea.Quit
+		return m, m.onKey(msg)
+	case tea.MouseWheelMsg:
+		switch msg.Button {
+		case tea.MouseWheelUp:
+			m.moveSel(-3)
+		case tea.MouseWheelDown:
+			m.moveSel(3)
+		}
+	case tea.MouseClickMsg:
+		t := &m.tbl
+		if i := t.off + msg.Y - t.bodyY; msg.Button == tea.MouseLeft && msg.Y >= t.bodyY && msg.Y < t.bodyY+t.bodyH && i < len(t.rows) {
+			if t.rows[i].id == t.sel && t.rows[i].group { // clicking the selected group opens it
+				m.toggleOpen(t.rows[i], t.rows[i].open)
+			}
+			t.sel, m.dirty = t.rows[i].id, true
 		}
 	}
 	return m, nil
 }
+
+// key handles one key press. While the filter is open, typing goes to the filter.
+func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
+	t := &m.tbl
+	m.dirty = true
+	if k.String() == "ctrl+c" {
+		return tea.Quit
+	}
+	if t.filtering {
+		switch k.String() {
+		case "enter":
+			t.filtering = false
+		case "esc":
+			t.filtering, t.v.filter, t.viewMoved = false, "", true
+		case "backspace":
+			if r := []rune(t.v.filter); len(r) > 0 {
+				t.v.filter, t.viewMoved = string(r[:len(r)-1]), true
+			}
+		case "ctrl+u":
+			t.v.filter, t.viewMoved = "", true
+		default:
+			if k.Text != "" && k.Mod&^tea.ModShift == 0 {
+				t.v.filter, t.viewMoved = t.v.filter+k.Text, true
+			}
+		}
+		return nil
+	}
+	half := max(1, t.bodyH/2)
+	switch k.String() {
+	case "q":
+		return tea.Quit
+	case "j", "down":
+		m.moveSel(1)
+	case "k", "up":
+		m.moveSel(-1)
+	case "g", "home":
+		m.moveSel(-len(t.rows))
+	case "G", "end":
+		m.moveSel(len(t.rows))
+	case "ctrl+d", "pgdown":
+		m.moveSel(half)
+	case "ctrl+u", "pgup":
+		m.moveSel(-half)
+	case "a":
+		t.v.group, t.v.tree, t.viewMoved = !t.v.group || t.v.tree, false, true
+	case "t":
+		t.v.tree, t.viewMoved = !t.v.tree, true
+	case "s":
+		t.v.sort = (t.v.sort + 1) % numSortCols
+		if m.size() != Wide && (t.v.sort == byUser || t.v.sort == byThreads) {
+			t.v.sort = byCPU // compact has no USER or THR column to show the sort
+		}
+		t.v.desc, t.viewMoved = t.v.sort.descByDefault(), true
+	case "S":
+		t.v.desc, t.viewMoved = !t.v.desc, true
+	case "/":
+		t.filtering = true
+	case "enter", "l", "right":
+		if i := m.selIndex(); i >= 0 && t.rows[i].group {
+			m.toggleOpen(t.rows[i], k.String() == "enter" && t.rows[i].open) // enter toggles; l only opens
+		}
+	case "h", "left":
+		if i := m.selIndex(); i >= 0 {
+			r := t.rows[i]
+			if r.depth > 0 { // on a child: close its group and select it
+				for j := i; j >= 0; j-- {
+					if t.rows[j].group {
+						m.toggleOpen(t.rows[j], true)
+						t.sel = t.rows[j].id
+						break
+					}
+				}
+			} else if r.group {
+				m.toggleOpen(r, true)
+			}
+		}
+	case "esc":
+		if t.v.filter != "" {
+			t.v.filter, t.viewMoved = "", true
+		}
+	}
+	return nil
+}
+
+// toggleOpen opens a group, or closes it when closeIt is set.
+func (m *Model) toggleOpen(r row, closeIt bool) {
+	t := &m.tbl
+	if closeIt {
+		delete(t.v.expanded, r.id)
+	} else {
+		t.v.expanded[r.id] = true
+	}
+	t.viewMoved, m.dirty = true, true
+}
+
+func (m *Model) size() Size { return classify(m.w, m.h) }
 
 func depthOf(p colorprofile.Profile) theme.Depth {
 	switch p {

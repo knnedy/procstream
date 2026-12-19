@@ -80,7 +80,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    Screenshots come from a replayed recording (opt-in TestRecord / TestShot), never live
    waits: the laptop has 12 GB shared with browsers. Recordings hold real cmdlines: keep
    them in the scratchpad, never in the repo or README.
-5. process table: grouping (a), tree (t), sort (s/S), selection by pid+start, CPU and
+5. [x] process table: grouping (a), tree (t), sort (s/S), selection by pid+start, CPU and
    user colours, history column, filter (/), exited rows. REVIEW: screenshots.
 6. rewind: [ ] { } shift+[ ], cursor and dimming, gutter/table/title at the cursor
    moment, mouse click and drag on lanes.
@@ -95,7 +95,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: item 4 done, waiting for the user's screenshot review before item 5.
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: item 5 done, waiting for the user's screenshot review before item 6 (rewind).
 
 ## Constraints to remember
 

@@ -223,3 +223,43 @@ func (h *history) cpuSeries(k collector.Key, from, to time.Time) []Point {
 	}
 	return out
 }
+
+// cpuSeriesMany returns CPU series for many processes, reading each snapshot in [from, to] once.
+func (h *history) cpuSeriesMany(keys []collector.Key, from, to time.Time) map[collector.Key][]Point {
+	ids := make(map[uint32]collector.Key, len(keys))
+	out := make(map[collector.Key][]Point, len(keys))
+	for _, k := range keys {
+		if id, ok := h.ids[k]; ok {
+			ids[id] = k
+		}
+	}
+	start := max(0, h.snapIndexAt(from))
+	for i := start; i < h.snaps.len(); i++ {
+		st := h.snaps.at(i)
+		if st.at.Before(from) {
+			continue
+		}
+		if st.at.After(to) {
+			break
+		}
+		seen := make(map[uint32]bool, len(ids))
+		for _, r := range st.rows {
+			k, ok := ids[r.id]
+			if !ok {
+				continue
+			}
+			seen[r.id] = true
+			v := metric.Unavailable("warming up")
+			if !math.IsNaN(float64(r.cpu)) {
+				v = metric.Of(float64(r.cpu))
+			}
+			out[k] = append(out[k], Point{At: st.at, Value: v})
+		}
+		for id, k := range ids {
+			if !seen[id] {
+				out[k] = append(out[k], Point{At: st.at, Value: metric.Unavailable("not running")})
+			}
+		}
+	}
+	return out
+}

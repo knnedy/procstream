@@ -13,6 +13,7 @@ type Glyphs struct {
 	Select  string    // left edge of the selected row
 
 	Started, Exited, Cursor, CursorLine string
+	TreeMid, TreeLast, TreePipe         string // process tree branches
 	LaneRule, Rule, RewindRule          string
 	TL, TR, BL, BR, H, V                string // overlay frames
 
@@ -29,6 +30,7 @@ func GlyphsFor(unicode bool) Glyphs {
 			Shades:  [4]string{"░", "▒", "▓", "█"},
 			HalfTop: "▀", Select: "▌",
 			Started: "▲", Exited: "▼", Cursor: "◆", CursorLine: "│",
+			TreeMid: "├", TreeLast: "└", TreePipe: "│",
 			LaneRule: "┄", Rule: "─", RewindRule: "━",
 			TL: "╭", TR: "╮", BL: "╰", BR: "╯", H: "─", V: "│",
 			Live: "●", Back: "◂", Collapsed: "▸", Expanded: "▾", SortDesc: "▾", SortAsc: "▴",
@@ -40,6 +42,7 @@ func GlyphsFor(unicode bool) Glyphs {
 		Shades:  [4]string{".", ":", "=", "#"},
 		HalfTop: "#", Select: ">",
 		Started: "^", Exited: "v", Cursor: "*", CursorLine: "|",
+		TreeMid: "|", TreeLast: "`", TreePipe: "|",
 		LaneRule: "-", Rule: "-", RewindRule: "=",
 		TL: "+", TR: "+", BL: "+", BR: "+", H: "-", V: "|",
 		Live: "*", Back: "<", Collapsed: ">", Expanded: "v", SortDesc: "v", SortAsc: "^",

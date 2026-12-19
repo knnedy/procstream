@@ -485,7 +485,11 @@ func (m *Model) drawFooter(c *draw.Canvas, l layout) {
 	var keys []seg
 	pairs := [][2]string{{"/", "filter"}, {"x", "kill"}, {"[", "rewind"}, {":", "cmds"}, {"?", "help"}}
 	if l.size == Wide {
-		pairs = [][2]string{{"/", "filter"}, {"s", "sort"}, {"a", "group"}, {"enter", "details"}, {"x", "kill"}, {"[", "rewind"}, {":", "commands"}, {"?", "help"}}
+		group := "group"
+		if m.tbl.v.group && !m.tbl.v.tree {
+			group = "ungroup"
+		}
+		pairs = [][2]string{{"/", "filter"}, {"s", "sort"}, {"a", group}, {"enter", "details"}, {"x", "kill"}, {"[", "rewind"}, {":", "commands"}, {"?", "help"}}
 	}
 	for i, p := range pairs {
 		if i > 0 {

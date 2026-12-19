@@ -156,3 +156,28 @@ func TestPeakRemembersTheHighestValues(t *testing.T) {
 		t.Fatal("unknown process has no peak")
 	}
 }
+
+func TestCPUSeriesManyMatchesOneAtATime(t *testing.T) {
+	e := New(&collector.Fake{}, Config{})
+	for i := 0; i < 6; i++ {
+		procs := []ProcSample{p(1, 1, "a", float64(i))}
+		if i%2 == 0 {
+			procs = append(procs, p(2, 1, "b", float64(10*i)))
+		}
+		e.hist.addSnapshot(snapAt(i*2, procs...))
+	}
+	keys := []collector.Key{{PID: 1, Start: 1}, {PID: 2, Start: 1}}
+	from, to := t0.Add(2*time.Second), t0.Add(8*time.Second)
+	many := e.ProcCPUMany(keys, from, to)
+	for _, k := range keys {
+		one := e.ProcCPU(k, from, to)
+		if len(one) != len(many[k]) {
+			t.Fatalf("%v: %d points one at a time, %d batched", k, len(one), len(many[k]))
+		}
+		for i := range one {
+			if one[i].At != many[k][i].At || one[i].Value != many[k][i].Value {
+				t.Fatalf("%v point %d: %v vs %v", k, i, one[i], many[k][i])
+			}
+		}
+	}
+}

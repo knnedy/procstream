@@ -57,10 +57,36 @@ func TestShot(t *testing.T) {
 	}
 	out := os.Getenv("PROCSTREAM_SHOT_OUT")
 	eng, static := replay(t, path)
-	for _, sz := range [][2]int{{80, 24}, {160, 48}} {
+	type shot struct {
+		name string
+		w, h int
+		act  func(m *Model)
+	}
+	openFirstGroup := func(m *Model) {
+		for _, r := range m.tbl.rows {
+			if r.group && r.count > 2 {
+				m.tbl.sel = r.id
+				m.toggleOpen(r, false)
+				return
+			}
+		}
+	}
+	shots := []shot{
+		{"deck", 80, 24, nil},
+		{"deck", 160, 48, nil},
+		{"group", 160, 48, openFirstGroup},
+		{"tree", 80, 24, func(m *Model) { press(m, "t") }},
+		{"filter", 80, 24, func(m *Model) { press(m, "/", "c", "o", "d", "e") }},
+	}
+	for _, sh := range shots {
 		m := New(eng, static, nil, theme.New(theme.Dark, theme.TrueColor, true), Options{})
-		m.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
-		f := filepath.Join(out, fmt.Sprintf("deck-%dx%d.ansi", sz[0], sz[1]))
+		m.Update(tea.WindowSizeMsg{Width: sh.w, Height: sh.h})
+		m.View() // build rows, as the first frame does
+		if sh.act != nil {
+			sh.act(m)
+			m.dirty = true
+		}
+		f := filepath.Join(out, fmt.Sprintf("%s-%dx%d.ansi", sh.name, sh.w, sh.h))
 		if err := os.WriteFile(f, []byte(m.View().Content), 0o600); err != nil {
 			t.Fatal(err)
 		}

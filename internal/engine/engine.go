@@ -310,3 +310,10 @@ func (e *Engine) Peak(k collector.Key) (cpu float64, rss uint64, ok bool) {
 	in := e.hist.info[id]
 	return float64(in.peakCPU), in.peakRSS, true
 }
+
+// ProcCPUMany is ProcCPU for many processes at once, for the table's history column.
+func (e *Engine) ProcCPUMany(keys []collector.Key, from, to time.Time) map[collector.Key][]Point {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.hist.cpuSeriesMany(keys, from, to)
+}
