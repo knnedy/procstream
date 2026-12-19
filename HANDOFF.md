@@ -16,7 +16,8 @@
      checked against top: same order, per-process CPU within a few points
   7. [x] history ring buffer (30 min) + start/exit events + gaps
      compact rows (16 B/process/snapshot, details stored once): 30 min x 320 procs = 6.4 MiB
-  8. [ ] subscribers, pause when unwatched, self CPU/RAM
+  8. [x] subscribers, pause when unwatched, self CPU/RAM
+     Run samples only what subscribers want; nothing with no subscribers; 5x slower when idle
   9. [ ] procctl: safe kill (pid+start time check), Windows terminate
   10. [ ] CI on linux/macos/windows, bump actions (Node 20 warning)
   11. [ ] measure against the 34.7% baseline
@@ -62,7 +63,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 8 (subscribers, pause when unwatched, self CPU/RAM).
+1. Continue Step 1 at item 9 (internal/procctl safe kill).
 
 ## Constraints to remember
 

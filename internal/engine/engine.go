@@ -84,6 +84,8 @@ type Engine struct {
 	sys   SystemSample
 	procs ProcSnapshot
 	hist  *history
+
+	subs subs
 }
 
 type procPrev struct {
@@ -241,27 +243,6 @@ func (e *Engine) LatestProcs() ProcSnapshot {
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	return e.procs
-}
-
-// Run samples on the configured tiers until ctx ends. Errors skip one tick; they are
-// usually a process or device vanishing mid-read.
-func (e *Engine) Run(ctx context.Context) {
-	sysT := time.NewTicker(e.cfg.SystemEvery)
-	procT := time.NewTicker(e.cfg.ProcsEvery)
-	defer sysT.Stop()
-	defer procT.Stop()
-	e.SampleSystem(ctx)
-	e.SampleProcs(ctx)
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-sysT.C:
-			e.SampleSystem(ctx)
-		case <-procT.C:
-			e.SampleProcs(ctx)
-		}
-	}
 }
 
 // SystemHistory returns stored system samples in [from, to], oldest first.

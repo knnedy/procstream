@@ -151,6 +151,8 @@ func TestLatestIsSafeToRead(t *testing.T) {
 	e := New(&collector.Fake{Frames: []collector.Frame{{System: sys(0, 1, 10, 0)}}}, Config{})
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
+	_, cancelSub := e.Subscribe(Want{System: true, Procs: true})
+	defer cancelSub()
 	done := make(chan struct{})
 	go func() { e.Run(ctx); close(done) }()
 	for ctx.Err() == nil {
