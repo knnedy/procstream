@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -94,7 +95,8 @@ func TestRunInstallsVerifiedRelease(t *testing.T) {
 	if !strings.Contains(out.String(), "terminal UI") {
 		t.Errorf("missing v0.3 notice in output:\n%s", out)
 	}
-	if info, _ := os.Stat(exe); info.Mode().Perm() != 0o755 {
+	// Windows has no execute bits to check.
+	if info, _ := os.Stat(exe); runtime.GOOS != "windows" && info.Mode().Perm() != 0o755 {
 		t.Errorf("mode = %v, want 0755", info.Mode().Perm())
 	}
 }
