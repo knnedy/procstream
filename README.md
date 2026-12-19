@@ -11,7 +11,7 @@ A lightweight, self-contained Linux system monitor that serves a real-time web d
 - **Single binary** — no Node.js, no Go, no dependencies. One file, run it anywhere.
 - **Real-time metrics** — CPU, RAM, disk, and network I/O streamed over WebSocket at 500ms intervals.
 - **Process manager** — sortable, searchable, virtualised process table with safe kill support.
-- **LAN accessible** — binds to `0.0.0.0` so you can open the dashboard on your phone or tablet over Wi-Fi.
+- **Local by default**: binds to `127.0.0.1`. Pass `-host 0.0.0.0` to open it on your LAN, but anyone on that network can then see and kill your processes.
 - **Per-core CPU** — individual core utilisation breakdown.
 - **60s timeline** — rolling history chart for CPU and RAM.
 - **Dark & light theme** — clean terminal-inspired UI, toggleable at runtime.
@@ -33,7 +33,7 @@ Then run:
 procstream
 ```
 
-That's it. Open your browser at `http://localhost:8080` or the network URL printed in your terminal.
+That's it. Open your browser at `http://localhost:7070`.
 
 ---
 
@@ -42,9 +42,9 @@ That's it. Open your browser at `http://localhost:8080` or the network URL print
 ```
 Usage of procstream:
   -host string
-        network interface to bind (default "0.0.0.0")
+        network interface to bind (default "127.0.0.1")
   -port int
-        TCP port for the web server and WebSocket endpoint (default 8080)
+        TCP port for the web server and WebSocket endpoint (default 7070)
   -interval duration
         metrics scrape and broadcast interval (default 500ms)
   -version
