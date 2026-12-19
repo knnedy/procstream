@@ -64,11 +64,39 @@
   overlays that dim the screen behind them, self CPU/RAM in the footer.
 - Prototype lives in the session scratchpad only (proto/*.go); rebuild from these notes if lost.
 
+## Step 2 plan: the TUI (awaiting approval)
+
+One commit each; build and tests pass before every commit. Packages: internal/theme, internal/tui.
+
+1. theme: DESIGN.md tokens (dark, light, explicit 16-colour column), NO_COLOR/--color,
+   background detection, 62% dim blend, gradients, ASCII fallback for non-UTF-8 locales.
+2. draw primitives (ported from the prototype): area chart, downward fill, heat strip,
+   stacked memory, meter, sparkline, unit formatting. Golden tests per primitive.
+3. app skeleton: Bubble Tea v2 model on engine.Subscribe, size classes, "needs 80x24"
+   screen, focus -> engine.SetIdle, quit.
+4. live flight deck: header, mode rule, lanes, events row, axis, footer with own usage.
+   REVIEW: VHS screenshots (80x24, 160x48) next to btop, before going on.
+5. process table: grouping (a), tree (t), sort (s/S), selection by pid+start, CPU and
+   user colours, history column, filter (/), exited rows. REVIEW: screenshots.
+6. rewind: [ ] { } shift+[ ], cursor and dimming, gutter/table/title at the cursor
+   moment, mouse click and drag on lanes.
+7. overlays: details, kill (procctl, typed "yes" for risky targets, permission frame),
+   signal and renice (adds procctl.Renice), help, command palette.
+8. motion: 150 ms ease-out on meters and values, max 30 fps, no redraw when nothing
+   changed, --no-motion.
+9. flags and commands: --interval --theme --color --filter --sort --tree --pid --history
+   --no-mouse --no-motion, and `doctor`. uninstall and launchers move to Step 3.
+10. verification: teatest goldens per size class; VHS for dark, light, 256, 16, NO_COLOR at
+    both sizes; footprint retest with the TUI drawing (budget still under 2% of a core).
+
 ## Next
 
-1. Step 1 done. Waiting for the user before Step 2 (TUI per DESIGN.md).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Waiting for approval of the Step 2 plan.
 
 ## Constraints to remember
+
+- Windows updater (Step 3): renaming over a running .exe fails on Windows; rename the
+  old binary aside first, then move the new one in.
 
 - v0.3 release assets must keep `procstream_<ver>_linux_<arch>.tar.gz` + `checksums.txt`,
   or v0.2.1's `procstream update` can't find them.

@@ -119,7 +119,7 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
 - **Details (`enter`):**
   - Name, count, owner, command, CPU chart for the window, memory, threads, top children.
   - In rewind: "at 14:32:10" against "now".
-- **Kill (`k`):**
+- **Kill (`x`):**
   - States the target, count, memory and owner.
   - States the signal plan: SIGTERM, then SIGKILL after 3 s.
   - `y` confirms (red), `n`/`esc` cancels, `t` kills only the selected process instead of the group.
