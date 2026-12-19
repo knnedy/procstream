@@ -102,9 +102,26 @@ func Stacked(c *Canvas, r Rect, lo, total []float64, g theme.Glyphs, cLo, cHi co
 	}
 }
 
+// heatIdle is the load below which a core draws nothing. It sits above idle jitter
+// (5-20% on a quiet machine), which would otherwise draw as random speckle.
+const heatIdle = 0.25
+
+// heatSteps are where each of the five load steps sits on the heat ramp. Steps instead
+// of a smooth ramp make busy periods read as blocks rather than speckle.
+var heatSteps = [5]float64{0.35, 0.5, 0.65, 0.82, 1}
+
+// heatStep returns a core's step, or false when it is idle or has no value.
+func heatStep(v float64) (int, bool) {
+	if math.IsNaN(v) || v < heatIdle {
+		return 0, false
+	}
+	return min(4, int((v-heatIdle)/((1-heatIdle)/5))), true
+}
+
 // Heat draws two cores per row: the top half is core i, the bottom half core i+1.
-// Without colour it shades each cell by the busier core of the pair.
+// Idle cores stay blank. Without colour it shades each cell by the busier core.
 func Heat(c *Canvas, r Rect, cores [][]float64, th theme.Theme) {
+	g := th.Glyph
 	for row := 0; row < r.H && row*2 < len(cores); row++ {
 		a, pad := tail(cores[row*2], r.W)
 		var b []float64
@@ -117,15 +134,23 @@ func Heat(c *Canvas, r Rect, cores [][]float64, th theme.Theme) {
 				vb = b[i]
 			}
 			x, y := r.X+pad+i, r.Y+row
+			sa, okA := heatStep(va)
+			sb, okB := heatStep(vb)
 			if th.Depth == theme.NoColor {
-				m := math.Max(nz(va), nz(vb))
-				if m >= 0.05 {
-					c.Set(x, y, th.Glyph.Shades[min(3, int(m*4))], Style{})
+				if okA || okB {
+					c.Set(x, y, g.Shades[min(3, max(sa, sb)*4/5)], Style{})
 				}
 				continue
 			}
-			top, bot := heatColor(th, va), heatColor(th, vb)
-			c.Set(x, y, th.Glyph.HalfTop, Style{FG: top, BG: bot})
+			top, bot := th.Heat(heatSteps[sa]), th.Heat(heatSteps[sb])
+			switch {
+			case okA && okB:
+				c.Set(x, y, g.HalfTop, Style{FG: top, BG: bot})
+			case okA:
+				c.Set(x, y, g.HalfTop, Style{FG: top})
+			case okB:
+				c.Set(x, y, g.Eighths[3], Style{FG: bot}) // lower half block
+			}
 		}
 	}
 }
@@ -135,13 +160,6 @@ func nz(v float64) float64 {
 		return 0
 	}
 	return v
-}
-
-func heatColor(th theme.Theme, v float64) color.Color {
-	if math.IsNaN(v) {
-		return nil
-	}
-	return th.Heat(v)
 }
 
 // Meter draws v in [0,1] as a bar with eighth-cell precision on a track.

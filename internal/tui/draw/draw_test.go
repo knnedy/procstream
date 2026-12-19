@@ -84,20 +84,35 @@ func TestStackedBoundaryCarriesBothColours(t *testing.T) {
 	}
 }
 
-func TestHeatTwoCoresPerRow(t *testing.T) {
-	c := New(2, 2)
-	Heat(c, Rect{0, 0, 2, 2}, [][]float64{{0, 1}, {1, 0}, {0.5, 0.5}}, dark)
-	want(t, c, "▀▀", "▀▀")
-	if !sameColor(c.At(1, 0).FG, dark.Heat(1)) || !sameColor(c.At(1, 0).BG, dark.Heat(0)) {
-		t.Fatal("top half must be the even core, bottom half the odd core")
+func TestHeatTwoCoresPerRowWithIdleBlank(t *testing.T) {
+	c := New(4, 2)
+	// Columns: both idle, top busy only, bottom busy only, both busy. Third core on row 2.
+	Heat(c, Rect{0, 0, 4, 2}, [][]float64{{0.05, 1, 0.02, 0.5}, {0.08, 0.03, 0.9, 0.3}, {0, 0, 0.5, math.NaN()}}, dark)
+	want(t, c, " ▀▄▀", "  ▀ ")
+	if !sameColor(c.At(1, 0).FG, dark.Heat(1)) || !NoneColor(c.At(1, 0).BG) {
+		t.Fatal("top busy, bottom idle: top half coloured, no background")
 	}
-	if !NoneColor(c.At(0, 1).BG) {
-		t.Fatal("an odd core count leaves the last bottom half empty")
+	if !sameColor(c.At(3, 0).FG, dark.Heat(heatSteps[1])) || !sameColor(c.At(3, 0).BG, dark.Heat(heatSteps[0])) {
+		t.Fatal("both busy: fg is the even core's step, bg the odd core's")
+	}
+	if a, b := c.At(3, 0).FG, dark.Heat(0.52); sameColor(a, b) {
+		t.Fatal("colours come in steps, not a smooth ramp")
 	}
 	mono := theme.New(theme.Dark, theme.NoColor, true)
 	c = New(2, 1)
-	Heat(c, Rect{0, 0, 2, 1}, [][]float64{{0, 0.3}, {0.02, 0.9}}, mono)
-	want(t, c, " █") // shaded by the busier core of the pair (90%: top quarter)
+	Heat(c, Rect{0, 0, 2, 1}, [][]float64{{0.05, 0.3}, {0.02, 0.95}}, mono)
+	want(t, c, " █") // shaded by the busier core of the pair; idle stays blank
+}
+
+func TestHeatSteps(t *testing.T) {
+	for v, want := range map[float64]int{0.25: 0, 0.39: 0, 0.41: 1, 0.6: 2, 0.75: 3, 0.9: 4, 1: 4} {
+		if got, ok := heatStep(v); !ok || got != want {
+			t.Errorf("heatStep(%v) = %d %v, want %d", v, got, ok, want)
+		}
+	}
+	if _, ok := heatStep(0.24); ok {
+		t.Error("under 25% is idle")
+	}
 }
 
 func TestMeterHasEighthPrecisionOnATrack(t *testing.T) {

@@ -47,6 +47,7 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
 - **Area charts:** eighth blocks `▁▂▃▄▅▆▇█`, one sample per cell.
 - **Downward fills** (upload, write): reverse video over eighth blocks, so they work on any background.
 - **Heat strip:** `▀` with fg = core i, bg = core i+1, giving two cores per row.
+  Cores under 25% stay blank (idle jitter would draw as speckle), and colour comes in five steps, so work reads as blocks.
 - **Stacked memory:** the boundary cell uses fg = used, bg = cache.
 - **Meters:** eighth blocks on a `track` background. Never `▁` or `_` as a track.
 - **Sparklines:** `▁`–`█`; idle values (under 2%) render blank, not as a flat line.
