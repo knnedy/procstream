@@ -8,10 +8,8 @@ import (
 
 // Config holds every runtime values for the app.
 type Config struct {
-	// Host is the network interface to bind to.
-	// "0.0.0.0" means all interfaces - the server will be reachable
-	// from other devices from the same LAN, "127.0.0.1" restricts to
-	// localhost only
+	// Host is the network interface to bind to. "127.0.0.1" (default) is
+	// this machine only; "0.0.0.0" exposes the dashboard to the whole LAN.
 	Host string
 
 	// Port is the TCP port the HTTP + WebSocket server listens on.
@@ -36,8 +34,8 @@ func Parse() *Config {
 	flag.StringVar(
 		&cfg.Host,
 		"host",
-		"0.0.0.0",
-		"network interface to bind (0.0.0.0 = all interfaces, LAN-visible)",
+		"127.0.0.1",
+		"network interface to bind (0.0.0.0 = all interfaces, LAN-visible, anyone on it can kill your processes)",
 	)
 
 	flag.IntVar(

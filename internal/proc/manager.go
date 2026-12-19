@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/user"
 	"strconv"
@@ -157,6 +158,13 @@ func HandleKill(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// JSON content type forces a CORS preflight, which we never answer; the origin check
+	// blocks the rest, so other websites can't kill processes through this endpoint.
+	if r.Header.Get("Content-Type") != "application/json" || !sameOrigin(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
+
 	var req struct {
 		PID int32 `json:"pid"`
 	}
@@ -170,4 +178,20 @@ func HandleKill(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(result)
+}
+
+// sameOrigin reports whether the request came from a page served by this server.
+func sameOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" {
+		return true // not sent by a browser, e.g. curl from a local shell
+	}
+	u, err := url.Parse(origin)
+	if err != nil {
+		return false
+	}
+	if os.Getenv("PROCSTREAM_ENV") == "development" && u.Host == "localhost:3000" {
+		return true
+	}
+	return u.Host == r.Host
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
@@ -123,9 +124,12 @@ func (h *Hub) unregister(c *client) {
 
 // ServeWS upgrades an HTTP request to a WebSocket connection
 func (h *Hub) ServeWS(w http.ResponseWriter, r *http.Request) {
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		InsecureSkipVerify: true,
-	})
+	// Cross-origin pages are refused; the Next dev server is allowed in development.
+	var opts websocket.AcceptOptions
+	if os.Getenv("PROCSTREAM_ENV") == "development" {
+		opts.OriginPatterns = []string{"localhost:3000"}
+	}
+	conn, err := websocket.Accept(w, r, &opts)
 	if err != nil {
 		log.Printf("websocket accept error: %v", err)
 		return
