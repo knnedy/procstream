@@ -15,10 +15,10 @@ import (
 )
 
 // step is the time one chart column covers: one system sample.
-const step = time.Second
+func (m *Model) step() time.Duration { sys, _ := m.eng.Intervals(); return sys }
 
-// historySpan is how far back the history bar reaches: everything the engine keeps.
-const historySpan = 30 * time.Minute
+// m.historySpan() is how far back the history bar reaches: everything the engine keeps.
+func (m *Model) historySpan() time.Duration { return m.eng.HistorySpan() }
 
 // Notable events: a process that reached this much CPU or memory while we watched it.
 const (
@@ -368,7 +368,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 	th, g := m.th, m.th.Glyph
 	rects := m.tileRects(y, h)
 	m.tileY0, m.tileY1 = y, y+h
-	span := heroSpan(m.w)
+	span := m.heroSpan(m.w)
 	in, out := m.ioGlyphs()
 
 	for i, r := range rects {
@@ -583,7 +583,7 @@ func (m *Model) drawCompactTiles(c *draw.Canvas, y int, s engine.SystemSample, h
 		m.tilePanel(i, r, false, m.tileTime()).Draw(c, r, g)
 		ir := r.Inner()
 		x, sw := ir.X+1, ir.W-2
-		span := time.Duration(sw*4) * step
+		span := time.Duration(sw*4) * m.step()
 		var vals []seg
 		switch i {
 		case chartCPU:
@@ -612,7 +612,7 @@ func (m *Model) drawCompactTiles(c *draw.Canvas, y int, s engine.SystemSample, h
 }
 
 // heroSpan is the time the big chart and the tile sparklines cover: one second per column.
-func heroSpan(w int) time.Duration { return time.Duration(max(10, w-40)) * step }
+func (m *Model) heroSpan(w int) time.Duration { return time.Duration(max(10, w-40)) * m.step() }
 
 // windowLabel names a span the way people say it: "last 2½ min", "last 45 s".
 func (m *Model) windowLabel(d time.Duration) string {
@@ -645,9 +645,9 @@ func (m *Model) drawHero(c *draw.Canvas, r draw.Rect, s engine.SystemSample, his
 		gaugeW = len(bars)*barPitch(len(bars), len(s.Cores)) + 3
 	}
 	cw := max(10, ir.X+ir.W-1-gaugeW-cx)
-	span := time.Duration(cw) * step
+	span := time.Duration(cw) * m.step()
 	if m.mo.rewind { // the whole history, ending now, with the cursor somewhere in it
-		span, now = historySpan, m.mo.live
+		span, now = m.historySpan(), m.mo.live
 	}
 	body := draw.Rect{X: cx, Y: ir.Y, W: cw, H: chartH}
 	m.strips = append(m.strips, timeStrip{x: cx, w: cw, y0: ir.Y, y1: ir.Y + chartH + 1, span: span, end: now})
@@ -857,7 +857,7 @@ func (m *Model) drawHistoryBar(c *draw.Canvas, y int, hist []engine.SystemSample
 		return
 	}
 	c.Set(x, y, l, m.st(th.Faint))
-	vals := series(hist, sw, historySpan, now, func(h engine.SystemSample) metric.Value { return h.CPU })
+	vals := series(hist, sw, m.historySpan(), now, func(h engine.SystemSample) metric.Value { return h.CPU })
 	for i, v := range vals {
 		if math.IsNaN(v) {
 			c.Set(x+1+i, y, g.Dot, m.st(th.Faint))
@@ -866,10 +866,10 @@ func (m *Model) drawHistoryBar(c *draw.Canvas, y int, hist []engine.SystemSample
 		}
 	}
 	draw.Spark(c, x+1, y, sw, vals, g, th.CPU)
-	m.strips = append(m.strips, timeStrip{x: x + 1, w: sw, y0: y, y1: y + 1, span: historySpan, end: now})
+	m.strips = append(m.strips, timeStrip{x: x + 1, w: sw, y0: y, y1: y + 1, span: m.historySpan(), end: now})
 	m.drawMarks(c, m.strips[len(m.strips)-1], y)
 	if m.mo.rewind {
-		cx := x + sw - int(now.Sub(m.mo.at)*time.Duration(sw)/historySpan)
+		cx := x + sw - int(now.Sub(m.mo.at)*time.Duration(sw)/m.historySpan())
 		if cx+1 < x+1+sw {
 			draw.Dim(c, draw.Rect{X: cx + 1, Y: y, W: x + sw - cx, H: 1}, th)
 		}

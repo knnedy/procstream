@@ -2,16 +2,21 @@ package main
 
 import (
 	"context"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"sort"
+	"strconv"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/knnedy/procstream/internal/collector"
 	"github.com/knnedy/procstream/internal/engine"
 	"github.com/knnedy/procstream/internal/metric"
+	"github.com/knnedy/procstream/internal/theme"
 	"github.com/knnedy/procstream/internal/tui"
 	"github.com/knnedy/procstream/internal/update"
 )
@@ -26,10 +31,21 @@ func main() {
 			return
 		case "update", "-update", "--update":
 			os.Exit(runUpdate(os.Args[2:]))
+		case "doctor", "--doctor":
+			os.Exit(runDoctor())
+		case "help", "-h", "-help", "--help":
+			fmt.Print(usage)
+			return
 		}
 	}
+	cfg, opts, err := parseFlags(os.Args[1:])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "procstream:", err)
+		fmt.Fprintln(os.Stderr, "Run procstream --help for the options.")
+		os.Exit(2)
+	}
 	if tui.IsTerminal(os.Stdin) && tui.IsTerminal(os.Stdout) {
-		if err := runTUI(); err != nil {
+		if err := runTUI(cfg, opts); err != nil {
 			fmt.Fprintln(os.Stderr, "procstream:", err)
 			os.Exit(1)
 		}
@@ -42,7 +58,74 @@ func main() {
 	}
 }
 
-func runTUI() error {
+const usage = `procstream: a terminal system monitor that can rewind.
+
+Usage:
+  procstream [options]      watch this machine (press ? inside for every key)
+  procstream doctor         say what works on this machine, and why not
+  procstream update [-y]    update to the latest release
+  procstream version
+
+Options:
+  --interval 1s        how often to sample the system; processes every second interval
+                       (250ms to 10s)
+  --history 30m        how far back rewind reaches (1m to 2h; about 2 MiB per 10 min)
+  --theme auto         auto, dark or light (auto follows the terminal's background)
+  --color auto         auto, truecolor, 256, 16 or none
+  --filter TEXT        start filtered, as typed after /, e.g. "cpu>10 !user:root"
+  --sort cpu           cpu, mem, pid, name, user, threads, disk or growth
+  --tree               start in the process tree
+  --pid 1234,5678      show only these processes
+  --no-mouse           leave the mouse to the terminal (for selecting text)
+  --no-motion          numbers jump instead of easing
+
+Piped or redirected, procstream prints one sample as text.
+`
+
+// parseFlags reads the options; every bad value is an error naming what works instead.
+func parseFlags(args []string) (engine.Config, tui.Options, error) {
+	fs := flag.NewFlagSet("procstream", flag.ContinueOnError)
+	fs.SetOutput(io.Discard) // errors are printed once, by main, in our words
+	interval := fs.Duration("interval", time.Second, "")
+	history := fs.Duration("history", 30*time.Minute, "")
+	var o tui.Options
+	var pids string
+	fs.StringVar(&o.Theme, "theme", "auto", "")
+	fs.StringVar(&o.Color, "color", "auto", "")
+	fs.StringVar(&o.Filter, "filter", "", "")
+	fs.StringVar(&o.Sort, "sort", "", "")
+	fs.BoolVar(&o.Tree, "tree", false, "")
+	fs.StringVar(&pids, "pid", "", "")
+	fs.BoolVar(&o.NoMouse, "no-mouse", false, "")
+	fs.BoolVar(&o.NoMotion, "no-motion", false, "")
+	var cfg engine.Config
+	if err := fs.Parse(args); err != nil {
+		return cfg, o, err
+	}
+	if fs.NArg() > 0 {
+		return cfg, o, fmt.Errorf("unexpected %q", fs.Arg(0))
+	}
+	if *interval < 250*time.Millisecond || *interval > 10*time.Second {
+		return cfg, o, fmt.Errorf("--interval %s: use 250ms to 10s", *interval)
+	}
+	if *history < time.Minute || *history > 2*time.Hour {
+		return cfg, o, fmt.Errorf("--history %s: use 1m to 2h", *history)
+	}
+	for _, f := range strings.FieldsFunc(pids, func(r rune) bool { return r == ',' || r == ' ' }) {
+		n, err := strconv.ParseInt(f, 10, 32)
+		if err != nil || n <= 0 {
+			return cfg, o, fmt.Errorf("--pid %q: not a process ID", f)
+		}
+		o.PIDs = append(o.PIDs, int32(n))
+	}
+	if _, err := theme.ParseDepth(o.Color, io.Discard, nil); err != nil {
+		return cfg, o, err
+	}
+	cfg = engine.Config{SystemEvery: *interval, ProcsEvery: 2 * *interval, History: *history}
+	return cfg, o, o.Check()
+}
+
+func runTUI(cfg engine.Config, opts tui.Options) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	c := collector.NewGopsutil()
@@ -50,7 +133,7 @@ func runTUI() error {
 	if err != nil {
 		return err
 	}
-	return tui.Run(ctx, engine.New(c, engine.Config{}), static, tui.Options{})
+	return tui.Run(ctx, engine.New(c, cfg), static, opts)
 }
 
 func printSample() error {

@@ -292,7 +292,7 @@ func (m *Model) goCommand(arg string) tea.Cmd {
 		m.goLive()
 		return nil
 	}
-	all := m.eng.SystemHistory(latest.Add(-historySpan), latest)
+	all := m.eng.SystemHistory(latest.Add(-m.historySpan()), latest)
 	if len(all) == 0 {
 		return nil
 	}

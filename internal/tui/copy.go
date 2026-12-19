@@ -119,6 +119,36 @@ func systemClip(text string) (string, error) {
 	if os.Getenv("SSH_CONNECTION") != "" || os.Getenv("SSH_TTY") != "" {
 		return "", errRemote
 	}
+	err := exec.ErrNotFound
+	for _, t := range clipTools() {
+		if _, e := exec.LookPath(t[0]); e != nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		cmd := exec.CommandContext(ctx, t[0], t[1:]...)
+		cmd.Stdin = strings.NewReader(text)
+		err = cmd.Run()
+		cancel()
+		if err == nil {
+			return t[0], nil
+		}
+	}
+	return "", err
+}
+
+// ClipboardTool names the system clipboard tool copy would use, without running it;
+// "" means copy goes through the terminal only.
+func ClipboardTool() string {
+	for _, t := range clipTools() {
+		if _, err := exec.LookPath(t[0]); err == nil {
+			return t[0]
+		}
+	}
+	return ""
+}
+
+// clipTools are this session's clipboard tools, best first, with their arguments.
+func clipTools() [][]string {
 	var tools [][]string
 	switch runtime.GOOS {
 	case "darwin":
@@ -133,21 +163,7 @@ func systemClip(text string) (string, error) {
 			tools = append(tools, []string{"xclip", "-selection", "clipboard"}, []string{"xsel", "--clipboard", "--input"})
 		}
 	}
-	err := exec.ErrNotFound
-	for _, t := range tools {
-		if _, e := exec.LookPath(t[0]); e != nil {
-			continue
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		cmd := exec.CommandContext(ctx, t[0], t[1:]...)
-		cmd.Stdin = strings.NewReader(text)
-		err = cmd.Run()
-		cancel()
-		if err == nil {
-			return t[0], nil
-		}
-	}
-	return "", err
+	return tools
 }
 
 // copyReport is the note after a copy: plain when a tool took it, honest when only the

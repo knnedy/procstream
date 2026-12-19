@@ -49,7 +49,7 @@ func (m *Model) jumpMark(r rune) {
 	switch {
 	case !ok:
 		m.say("no mark " + string(r))
-	case at.Before(m.eng.LatestSystem().At.Add(-historySpan)):
+	case at.Before(m.eng.LatestSystem().At.Add(-m.historySpan())):
 		delete(m.marks, r)
 		m.say("mark " + string(r) + " is older than the history")
 	default:
@@ -113,7 +113,7 @@ func (s timeStrip) hit(x, y int) (time.Time, bool) {
 func (m *Model) momentNow() moment {
 	live := m.eng.LatestSystem()
 	mo := moment{at: live.At, live: live.At, sys: live, procs: m.eng.LatestProcs()}
-	mo.all = m.eng.SystemHistory(live.At.Add(-historySpan), live.At)
+	mo.all = m.eng.SystemHistory(live.At.Add(-m.historySpan()), live.At)
 	if !m.rw.on || len(mo.all) == 0 {
 		m.rw.on = false
 		return mo
@@ -142,7 +142,7 @@ func sampleIndex(all []engine.SystemSample, t time.Time) int {
 // rewindTo puts the cursor at t, entering rewind if needed; a moment at or after the
 // newest sample freezes there.
 func (m *Model) rewindTo(t time.Time) {
-	all := m.eng.SystemHistory(m.eng.LatestSystem().At.Add(-historySpan), m.eng.LatestSystem().At)
+	all := m.eng.SystemHistory(m.eng.LatestSystem().At.Add(-m.historySpan()), m.eng.LatestSystem().At)
 	if len(all) == 0 {
 		return
 	}
@@ -152,7 +152,7 @@ func (m *Model) rewindTo(t time.Time) {
 
 // stepRewind moves the cursor by n samples (negative is back in time).
 func (m *Model) stepRewind(n int) {
-	all := m.eng.SystemHistory(m.eng.LatestSystem().At.Add(-historySpan), m.eng.LatestSystem().At)
+	all := m.eng.SystemHistory(m.eng.LatestSystem().At.Add(-m.historySpan()), m.eng.LatestSystem().At)
 	if len(all) == 0 {
 		return
 	}

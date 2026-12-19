@@ -40,7 +40,7 @@ type comparison struct {
 // compare builds the comparison between from and the latest moment.
 func (m *Model) compare(from time.Time) comparison {
 	live := m.eng.LatestSystem()
-	all := m.eng.SystemHistory(live.At.Add(-historySpan), live.At)
+	all := m.eng.SystemHistory(live.At.Add(-m.historySpan()), live.At)
 	cmpr := comparison{to: live}
 	if len(all) > 0 {
 		cmpr.from = all[sampleIndex(all, from)]

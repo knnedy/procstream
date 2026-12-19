@@ -152,11 +152,11 @@ func TestSpikesFindBigAndSmallBurstsButNotNoise(t *testing.T) {
 			vals[i] = 0.2 // a 1 s dip does not split it
 		}
 	}
-	sp := spikes(cpuSamples(vals...), chartCPU)
+	sp := spikes(cpuSamples(vals...), chartCPU, 2*time.Second)
 	if len(sp) != 2 || !sp[0].Equal(t0.Add(32*time.Second)) || !sp[1].Equal(t0.Add(92*time.Second)) {
 		t.Fatalf("spikes = %v", sp)
 	}
-	if sp := spikes(cpuSamples(vals[:25]...), chartCPU); len(sp) != 0 {
+	if sp := spikes(cpuSamples(vals[:25]...), chartCPU, 2*time.Second); len(sp) != 0 {
 		t.Fatalf("noise alone has no spikes: %v", sp)
 	}
 }

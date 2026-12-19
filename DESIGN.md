@@ -293,6 +293,20 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 - Nothing redraws when nothing changed; sampling slows when the terminal loses focus.
 - `--no-motion` turns easing off.
 
+## Command line
+
+- `procstream [options]`, `procstream doctor`, `procstream update [-y]`, `procstream version`,
+  `procstream --help`. Piped or redirected, it prints one sample as text.
+- Options: `--interval 1s` (250ms–10s; processes every second interval; charts keep one column per
+  sample), `--history 30m` (1m–2h), `--theme auto|dark|light`, `--color auto|truecolor|256|16|none`,
+  `--filter TEXT`, `--sort cpu|mem|pid|name|user|threads|disk|growth`, `--tree`, `--pid 1,2`,
+  `--no-mouse`, `--no-motion`.
+- A bad value exits 2 with one line naming what works: `--interval 50ms: use 250ms to 10s`.
+- `doctor` prints plain text for bug reports: version and machine, terminal, every system reading,
+  per-process coverage (`disk I/O  156 of 327 readable; others: needs root (another user's)`),
+  open files and ports, the clipboard tool, and ProcStream's own cost. `ok` / `n/a` with the reason;
+  `-` for facts (colour when piped). It changes nothing and copies nothing.
+
 ## Keys
 
 | Key | Action |

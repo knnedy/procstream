@@ -17,8 +17,8 @@ import (
 // exitedFor is how long a selected process that exited stays visible, muted.
 const exitedFor = 2 * time.Second
 
-// procEvery is the process sampling interval: one history cell per scan.
-const procEvery = 2 * time.Second
+// m.procEvery() is the process sampling interval: one history cell per scan.
+func (m *Model) procEvery() time.Duration { _, p := m.eng.Intervals(); return p }
 
 // tableState is the process table's state across frames.
 type tableState struct {

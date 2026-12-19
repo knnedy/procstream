@@ -92,3 +92,19 @@ func TestAxisLabelsAreExact(t *testing.T) {
 		}
 	}
 }
+
+func TestStartOptionsShapeTheList(t *testing.T) {
+	eng := engine.New(&collector.Fake{}, engine.Config{})
+	ch, _ := eng.Subscribe(engine.Want{System: true})
+	m := New(eng, collector.Static{}, ch, theme.New(theme.Dark, theme.TrueColor, true), Options{Sort: "disk", Tree: true, Filter: "cpu>5"})
+	if m.tbl.v.sort != byDisk || !m.tbl.v.desc || !m.tbl.v.tree || m.tbl.v.filter != "cpu>5" {
+		t.Fatalf("%+v", m.tbl.v)
+	}
+	m = New(eng, collector.Static{}, ch, theme.New(theme.Dark, theme.TrueColor, true), Options{PIDs: []int32{7, 9}})
+	if m.tbl.v.filter != "pid:7,9" || m.tbl.v.group {
+		t.Fatalf("--pid shows those processes one row each: %+v", m.tbl.v)
+	}
+	if err := (Options{Sort: "fast"}).Check(); err == nil {
+		t.Error("a bad sort is refused")
+	}
+}

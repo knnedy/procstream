@@ -81,7 +81,7 @@ func (m *Model) markExited(r *row, now time.Time) {
 	peak := "peak " + draw.Bytes(float64(r.rss))
 	if !r.group {
 		live := m.eng.LatestSystem().At
-		for _, e := range m.eng.Events(live.Add(-historySpan), live) {
+		for _, e := range m.eng.Events(live.Add(-m.historySpan()), live) {
 			if e.Kind == engine.Exited && e.Key == r.key {
 				r.exitedAt = e.At
 			}

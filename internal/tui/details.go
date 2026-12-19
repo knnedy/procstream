@@ -54,7 +54,7 @@ func addInto(a, b []float64) {
 // detailSeries is memberSeries for a sparkline of w cells: never finer than one sample per
 // cell (which would leave every other cell empty), stretched back to w.
 func (m *Model) detailSeries(r row, w int, now time.Time, read func(engine.ProcSample) []engine.Point) []float64 {
-	cells := min(w, int(procSpan/procEvery))
+	cells := min(w, int(procSpan/m.procEvery()))
 	vals := m.memberSeries(r, cells, now, read)
 	out := make([]float64, w)
 	for i := range out {
@@ -325,7 +325,7 @@ func (m *Model) detailFacts(r row, snap engine.ProcSnapshot, now time.Time) [][2
 // activity is the notable starts and exits of the whole history, newest first.
 func (m *Model) activity(now time.Time) []engine.Event {
 	var out []engine.Event
-	for _, e := range m.eng.Events(now.Add(-historySpan), now) {
+	for _, e := range m.eng.Events(now.Add(-m.historySpan()), now) {
 		if cpu, rss, ok := m.eng.Peak(e.Key); ok && (cpu >= notableCPU || rss >= notableRSS) {
 			out = append(out, e)
 		}

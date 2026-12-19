@@ -302,6 +302,14 @@ func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
 	return snap, nil
 }
 
+// HistorySpan is how far back history reaches.
+func (e *Engine) HistorySpan() time.Duration { return e.cfg.History }
+
+// Intervals are how often the system and processes are sampled.
+func (e *Engine) Intervals() (system, procs time.Duration) {
+	return e.cfg.SystemEvery, e.cfg.ProcsEvery
+}
+
 // LatestSystem returns the most recent system sample.
 func (e *Engine) LatestSystem() SystemSample {
 	e.mu.RLock()

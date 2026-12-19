@@ -108,7 +108,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    view shows it; reading it only when needed means the TUI telling the collector. Asked, not done.
 9. [x] motion (--no-motion option ready; the flag comes with item 10): 150 ms ease-out on big numbers and meters, max 30 fps, no redraw when nothing
    changed, --no-motion.
-10. flags and commands: --interval --theme --color --filter --sort --tree --pid --history
+10. [x] flags and commands: --interval --theme --color --filter --sort --tree --pid --history
     --no-mouse --no-motion, and `doctor`. uninstall and launchers move to Step 3.
 11. verification: teatest goldens per size class; VHS for dark, light, 256, 16, NO_COLOR at
     both sizes; real-terminal check in Ptyxis; footprint retest (budget under 2% of a core).
@@ -129,7 +129,7 @@ Decisions (2026-12-19):
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery, per-process disk I/O, services and containers done; item 8 complete; 9 motion done; next item 10 flags and doctor. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery, per-process disk I/O, services and containers done; item 8 complete; 9 motion, 10 flags and doctor done; next item 11 verification. README still describes the v0.2 web dashboard: rewrite with the release. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

@@ -290,3 +290,15 @@ func Detect(mode Mode, colorFlag string) (Theme, error) {
 	}
 	return New(mode, d, UnicodeLocale(os.Getenv)), nil
 }
+
+func (d Depth) String() string {
+	switch d {
+	case TrueColor:
+		return "truecolor"
+	case ANSI256:
+		return "256 colours"
+	case ANSI16:
+		return "16 colours"
+	}
+	return "no colour"
+}

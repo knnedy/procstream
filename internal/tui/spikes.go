@@ -29,7 +29,7 @@ func chartValue(chart int, s engine.SystemSample) (float64, bool) {
 
 // spikes finds the moments the chart's metric rose well above its usual level: runs of
 // samples over a threshold, each reported where it got bad (90% of its top, 2 s in).
-func spikes(all []engine.SystemSample, chart int) []time.Time {
+func spikes(all []engine.SystemSample, chart int, procEvery time.Duration) []time.Time {
 	var vals []float64
 	for _, s := range all {
 		v, ok := chartValue(chart, s)
@@ -84,9 +84,9 @@ func spikes(all []engine.SystemSample, chart int) []time.Time {
 // the latest one.
 func (m *Model) jumpSpike(dir int) {
 	live := m.eng.LatestSystem().At
-	sp := spikes(m.eng.SystemHistory(live.Add(-historySpan), live), m.chart)
+	sp := spikes(m.eng.SystemHistory(live.Add(-m.historySpan()), live), m.chart, m.procEvery())
 	if len(sp) == 0 {
-		m.say("no " + spikeName(m.chart) + " spikes in the last 30 min")
+		m.say("no " + spikeName(m.chart) + " spikes in the last " + span(m.historySpan()))
 		return
 	}
 	if !m.rw.on {

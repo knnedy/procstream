@@ -24,6 +24,43 @@ type Options struct {
 	Color    string // auto, truecolor, 256, 16 or none
 	NoMouse  bool
 	NoMotion bool
+
+	// How the list starts.
+	Filter string  // filter syntax, as typed after /
+	Sort   string  // cpu, mem, pid, name, user, threads, disk or growth
+	Tree   bool    // tree view instead of grouping by app
+	PIDs   []int32 // show only these, one row each
+}
+
+var sortNames = map[string]sortCol{"cpu": byCPU, "mem": byMem, "memory": byMem, "pid": byPID, "name": byName,
+	"user": byUser, "threads": byThreads, "disk": byDisk, "growth": byGrowth}
+
+// Check reports the first option that cannot work, in words for the command line.
+func (o Options) Check() error {
+	if _, ok := sortNames[strings.ToLower(o.Sort)]; o.Sort != "" && !ok {
+		return fmt.Errorf("--sort %q: use cpu, mem, pid, name, user, threads, disk or growth", o.Sort)
+	}
+	if bad := parseFilter(o.Filter).bad; len(bad) > 0 {
+		return fmt.Errorf("--filter: %q is not understood (try cpu>50 mem>1G user:root !name:code)", bad[0])
+	}
+	switch strings.ToLower(o.Theme) {
+	case "", "auto", "dark", "light":
+	default:
+		return fmt.Errorf("--theme %q: use auto, dark or light", o.Theme)
+	}
+	return nil
+}
+
+// startView applies the options that shape the list.
+func (m *Model) startView() {
+	o, t := m.opts, &m.tbl
+	if s, ok := sortNames[strings.ToLower(o.Sort)]; ok {
+		t.v.sort, t.v.desc = s, s.descByDefault()
+	}
+	t.v.filter, t.v.tree = o.Filter, o.Tree
+	if len(o.PIDs) > 0 {
+		m.showPIDs(o.PIDs)
+	}
 }
 
 // Size is the layout class from DESIGN.md.
@@ -103,12 +140,14 @@ type Model struct {
 
 // New builds the model; th is the starting theme until the terminal reports its background.
 func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Update, th theme.Theme, opts Options) *Model {
-	return &Model{
+	m := &Model{
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
 		canvas:    draw.New(0, 0), dirty: true, eases: map[string]*easer{}, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect, portOwners: collector.PortOwners,
 	}
+	m.startView()
+	return m
 }
 
 func (m *Model) waitUpdate() tea.Cmd {
