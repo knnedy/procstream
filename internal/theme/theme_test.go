@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -152,20 +153,18 @@ func TestCPUWarmsOnlyNearTheTop(t *testing.T) {
 	}
 }
 
-func TestPanelsFollowTheTerminalBackground(t *testing.T) {
-	th := New(Dark, TrueColor, true)
-	if contrast(th.Panel, th.Bg) < 1.03 || contrast(th.Raised, th.Bg) <= contrast(th.Panel, th.Bg) {
-		t.Fatalf("panel %s raised %s on %s: raised must stand further off than panel", Hex(th.Panel), Hex(th.Raised), Hex(th.Bg))
+func TestNothingPaintsOverTheTerminalBackground(t *testing.T) {
+	for _, th := range []Theme{New(Dark, TrueColor, true), New(Light, ANSI256, true), New(Dark, ANSI16, true)} {
+		if !isNone(th.Panel) || !isNone(th.Raised) {
+			t.Fatalf("depth %v: panels must not be filled", th.Depth)
+		}
 	}
-	if contrast(th.Raised, th.Bg) > 1.3 {
-		t.Fatal("panel fills must stay subtle")
+	blue := New(Dark, TrueColor, true).WithBackground(lipgloss.Color("#1e2a44"))
+	if contrast(blue.Sel, blue.Bg) < 1.05 || contrast(blue.Sel, blue.Bg) > 1.6 {
+		t.Fatalf("selection %s on %s must be a gentle tint of the real background", Hex(blue.Sel), Hex(blue.Bg))
 	}
-	blue := th.WithBackground(color.RGBA{0x00, 0x20, 0x40, 0xff})
-	if Hex(blue.Panel) == Hex(th.Panel) {
-		t.Fatal("panel fill must follow a reported background")
-	}
-	if !isNone(New(Dark, ANSI16, true).Panel) {
-		t.Fatal("16 colours paints no panel fill")
+	if Hex(blue.Sel) == Hex(New(Dark, TrueColor, true).Sel) {
+		t.Fatal("the selection tint must follow the reported background")
 	}
 }
 

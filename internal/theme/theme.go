@@ -47,8 +47,8 @@ type Theme struct {
 	Accent, Mem, MemCache, Net, NetOut        color.Color
 	Disk, DiskOut, Time, Danger, OK           color.Color
 
-	// Panel and Raised are fills a hair off the terminal's own background, so panels
-	// read as surfaces on any background. None in 16 colours or without colour.
+	// Panel and Raised are never painted: panels sit on the terminal's own background,
+	// so there is no colour seam between the terminal and ProcStream.
 	Panel, Raised color.Color
 
 	// SelReverse means selection is shown with reverse video (16 colours, no colour).
@@ -107,8 +107,8 @@ var (
 	cpuStopsLight = []string{"#0f8f7e", "#0e8794", "#0b7aa8", "#0369a1", "#b45309", "#e11d48"}
 )
 
-// Panel fills sit this far from the background toward the text colour.
-const panelLift, raisedLift = 0.02, 0.045
+// Over a reported background, keycaps and the selected row sit this far toward the text.
+const trackLift, selLift = 0.10, 0.08
 
 // dimBlend is how far dimmed colours move toward the background.
 const dimBlend = 0.62
@@ -153,22 +153,17 @@ func New(mode Mode, depth Depth, unicode bool) Theme {
 		t.Accent, t.Mem, t.MemCache, t.Net, t.NetOut = pick(tAccent), pick(tMem), pick(tMemCache), pick(tNet), pick(tNetOut)
 		t.Disk, t.DiskOut, t.Time, t.Danger, t.OK = pick(tDisk), pick(tDiskOut), pick(tTime), pick(tDanger), pick(tOK)
 		t.cpuLUT = lut(stops)
-		t = t.lift()
+		t.Panel, t.Raised = none, none
 	}
 	return t
 }
 
-// lift derives the panel fills from the current background.
-func (t Theme) lift() Theme {
-	t.Panel, t.Raised = Blend(t.Bg, t.FG, panelLift), Blend(t.Bg, t.FG, raisedLift)
-	return t
-}
-
-// WithBackground blends toward the terminal's real background when it reports one.
+// WithBackground fits the few tinted cells (keycaps, selected row) to the terminal's real
+// background when it reports one, so they never look pasted on.
 func (t Theme) WithBackground(c color.Color) Theme {
 	if c != nil && (t.Depth == TrueColor || t.Depth == ANSI256) {
 		t.Bg = c
-		t = t.lift()
+		t.Track, t.Sel = Blend(c, t.FG, trackLift), Blend(c, t.FG, selLift)
 	}
 	return t
 }
