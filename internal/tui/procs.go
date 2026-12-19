@@ -113,16 +113,8 @@ func nz(v float64) float64 {
 	return v
 }
 
-// matches reports whether p passes the filter: name, command or user, ignoring case.
-func matches(p engine.ProcSample, f string) bool {
-	if f == "" {
-		return true
-	}
-	f = strings.ToLower(f)
-	return strings.Contains(strings.ToLower(p.Name), f) ||
-		strings.Contains(strings.ToLower(p.Cmd), f) ||
-		strings.Contains(strings.ToLower(p.User), f)
-}
+// matches reports whether p passes the filter text (see parseFilter).
+func matches(p engine.ProcSample, f string) bool { return parseFilter(f).match(p) }
 
 // growthOf is a row's leak-watch growth (a group sums its members), 0 when steady.
 func (v view) growthOf(r row) float64 {
@@ -194,8 +186,9 @@ func compareU(a, b uint64) int {
 // buildRows turns a snapshot into table rows for the view.
 func buildRows(procs []engine.ProcSample, v view) []row {
 	var kept []engine.ProcSample
+	flt := parseFilter(v.filter) // parsed once per refresh, not per process
 	for _, p := range procs {
-		if matches(p, v.filter) {
+		if flt.match(p) {
 			kept = append(kept, p)
 		}
 	}

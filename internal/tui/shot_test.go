@@ -134,6 +134,14 @@ func TestShot(t *testing.T) {
 		}, nil},
 		{"signal", 160, 48, func(m *Model) { pick(m, "firefox"); press(m, "K", "j", "j") }, nil},
 		{"renice", 80, 24, func(m *Model) { pick(m, "containerd"); press(m, "r", "j") }, nil},
+		{"filterhint", 160, 48, func(m *Model) { press(m, "/") }, nil},
+		{"filterq", 160, 48, func(m *Model) {
+			press(m, "/")
+			for _, r := range "cpu>5 !user:root mem>20m" {
+				press(m, string(r))
+			}
+			press(m, "enter")
+		}, nil},
 		{"spike", 160, 48, func(m *Model) { press(m, "N", "m", "a", "N") }, nil},
 		{"compare", 160, 48, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
 		{"compare", 80, 24, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},

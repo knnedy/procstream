@@ -226,9 +226,9 @@ func (m *Model) refreshRows(procs []engine.ProcSample, now time.Time) []row {
 }
 
 func matching(procs []engine.ProcSample, f string) int {
-	n := 0
+	n, flt := 0, parseFilter(f)
 	for _, p := range procs {
-		if matches(p, f) {
+		if flt.match(p) {
 			n++
 		}
 	}
@@ -358,6 +358,13 @@ func (m *Model) tableTitle(l layout, shown, total int) ([]seg, []seg) {
 			cursor = th.Glyph.Select
 		}
 		segs = append(segs, m.sep(), seg{"/ ", m.st(th.Accent)}, seg{t.v.filter, m.st(th.FG)}, seg{cursor, m.st(th.Accent)})
+
+		if t.filtering && t.v.filter == "" { // the syntax, where it is typed
+			segs = append(segs, seg{"  try  cpu>50  mem>1G  user:root  !name:code", m.st(th.Muted)})
+		}
+		if bad := parseFilter(t.v.filter).bad; len(bad) > 0 && !(t.filtering && strings.HasSuffix(t.v.filter, bad[len(bad)-1])) {
+			segs = append(segs, m.sep(), seg{"not understood: " + strings.Join(bad, " "), m.bold(th.Danger)})
+		}
 	}
 	var hint []seg
 	switch {

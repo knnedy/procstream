@@ -202,6 +202,14 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   - A note reports the outcome: `sent HUP to firefox · 9 processes`, or `2 of 9 failed (…)`.
 - **Filter (`/`):** inline in the panel title. Plain text matches name, command and user; `cpu>50`,
   `mem>1G`, `user:root`, `pid:123` narrow it.
+  - Words separated by spaces must all match. `cpu` is % of one core (as the CPU% column shows),
+    `mem` takes K M G T (base 1024; bare means MiB), `thr` counts threads; with `>` `<` `>=` `<=` `=`.
+    `user:` is exact; `name:` and `cmd:` contain; `pid:1,2,3`; `state:` prefixes (running,
+    sleeping, disk, stopped, zombie, idle). `!` negates any term. A process with no CPU value
+    yet never passes a CPU test.
+  - Filters match single processes; groups show the members that pass.
+  - An empty filter shows `try cpu>50 mem>1G user:root !name:code` in `muted`. A term that does not
+    parse is named in bold `danger`: `not understood: cpu>x` (not while it is still being typed).
 - **Command palette (`:`):** fuzzy list of every action with its key; also `port 3000` and `kill name`.
 - **Help (`?`):** every key, grouped by screen.
 
