@@ -32,6 +32,7 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 	}
 	otherProcs.Lock()
 	defer otherProcs.Unlock()
+	threads := threadCounts()
 	live := make(map[int32]bool, len(pids))
 	out := make([]Proc, 0, len(pids))
 	for _, pid := range pids {
@@ -59,7 +60,9 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 		if m, err := h.p.MemoryInfoWithContext(ctx); err == nil {
 			pr.RSS = m.RSS
 		}
-		if n, err := h.p.NumThreadsWithContext(ctx); err == nil {
+		if n, ok := threads[pid]; ok {
+			pr.Threads = n
+		} else if n, err := h.p.NumThreadsWithContext(ctx); err == nil {
 			pr.Threads = n
 		}
 		pr.DiskRead, pr.DiskWrite = procIO(ctx, h.p)
