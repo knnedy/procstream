@@ -1,31 +1,34 @@
 # ProcStream
 
-Cross-platform system monitor (Linux, macOS, Windows). One Go engine, two front ends:
-
-- `procstream`: pure Go (CGO_ENABLED=0) binary with a Bubble Tea v2 TUI and `serve` mode.
-- ProcStream desktop app: Wails v3 + static React/Tailwind/shadcn (Base UI) frontend.
-  Metrics via gopsutil v4 behind a Collector interface.
+Cross-platform terminal system monitor (Linux, macOS, Windows). One pure Go binary
+(CGO_ENABLED=0) with a Bubble Tea v2 TUI. Metrics behind a Collector interface
+(gopsutil v4, direct OS reads where hot). Signature feature: in-memory rewind of recent history.
 
 ## Commands (adjust)
 
 - `go build ./... && go test ./...`
 - TUI: `go run ./cmd/procstream`
-- Desktop: `wails3 dev` in the desktop module
+
+## Scope (v1)
+
+- TUI only. No web dashboard, desktop app, daemon, serve/API or alerts; ask before adding any.
+- Distribution costs $0 (unsigned), reusing the nexusql packaging pattern.
 
 ## Rules
 
-- Strict bottom-up order: collector -> engine -> transports -> TUI/desktop. Ask before big structural changes.
-- The TUI binary must never import Wails or need CGO.
+- Strict bottom-up order: collector -> engine (sampling, ring buffer) -> TUI. Ask before big structural changes.
+- No CGO, ever.
 - Every metric works per OS or is reported as unavailable; never fake a zero.
-- ProcStream must stay light: measure its own CPU/RAM; no work when a view is hidden.
-- Default bind 127.0.0.1; remote access needs a token. Never kill root/system processes without confirmation.
+- ProcStream must stay light: measure its own CPU/RAM; sample only what the visible view needs.
+- Never kill root/system processes without confirmation.
 - Comments max 2 lines. Conventional commits, one per feature.
 
 ## UI
 
-- One shared theme (tokens) for TUI and desktop; the existing theme is the starting point.
-- impeccable: design direction, critique, audit, polish (desktop). emil-design-eng: motion and interaction (desktop).
-- TUI: keyboard-first, vim keys, mouse support, works in 80x24, degrades without true color.
+- The look is the product: it must beat btop/bottom side by side. Design before code.
+- One theme token file; the existing dark theme (web/src/app/globals.css) is the starting point.
+- Keyboard-first, vim keys, mouse, works in 80x24, degrades truecolor -> 256 -> 16; no Nerd Font required.
+- Every screen gets VHS screenshots for review and README. Motion is short, eases out and must carry meaning.
 
 ## Git
 
