@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"sort"
 	"strconv"
 	"strings"
@@ -138,6 +139,9 @@ func parseFlags(args []string) (engine.Config, tui.Options, error) {
 }
 
 func runTUI(cfg engine.Config, opts tui.Options) error {
+	// Most of the heap is long-lived history, so collecting at the default 100% growth finds
+	// little garbage; 200% halves the collections for about 10 MiB more memory.
+	debug.SetGCPercent(200)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	var c collector.Collector = collector.NewGopsutil()

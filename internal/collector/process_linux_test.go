@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/shirou/gopsutil/v4/process"
@@ -162,5 +163,23 @@ func TestDiskstatsBytes(t *testing.T) {
 	}
 	if live, err := diskBytes(context.Background()); err != nil || len(live) == 0 {
 		t.Fatalf("this machine's /proc/diskstats: %v %v", live, err)
+	}
+}
+
+func TestParseIOAndReadInto(t *testing.T) {
+	in := "rchar: 9\nwchar: 8\nsyscr: 7\nsyscw: 6\nread_bytes: 4096\nwrite_bytes: 8192\ncancelled_write_bytes: 1024\n"
+	if r, w, c, ok := parseIO([]byte(in)); !ok || r != 4096 || w != 8192 || c != 1024 {
+		t.Fatalf("got %v %v %v %v", r, w, c, ok)
+	}
+	if _, _, _, ok := parseIO([]byte("rchar: 9\n")); ok {
+		t.Fatal("no storage counters: not readable, never zeros")
+	}
+	want, _ := os.ReadFile("/proc/self/status") // bigger than the first buffer: it must grow
+	buf, err := readInto("/proc/self/status", make([]byte, 0, 64))
+	if err != nil || len(buf) < len(want)/2 || !strings.HasPrefix(string(buf), "Name:") {
+		t.Fatalf("readInto: %d bytes, %v", len(buf), err)
+	}
+	if _, err := readInto("/proc/does-not-exist/stat", buf); err == nil {
+		t.Fatal("a missing file is an error")
 	}
 }

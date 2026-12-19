@@ -26,6 +26,7 @@ type procCache struct {
 	page   uint64
 	uid    uint32 // ours: only our own processes' io is readable
 	root   bool
+	buf    []byte // one read buffer for every /proc file a scan reads
 }
 
 type procMeta struct {
@@ -77,11 +78,11 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 		if err != nil {
 			continue
 		}
-		buf, err := os.ReadFile("/proc/" + e.Name() + "/stat")
+		c.buf, err = readInto("/proc/"+e.Name()+"/stat", c.buf)
 		if err != nil {
 			continue // exited between ReadDir and now
 		}
-		st, err := parseStat(buf)
+		st, err := parseStat(c.buf)
 		if err != nil {
 			continue
 		}
@@ -120,7 +121,12 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 		}
 		p.DiskRead, p.DiskWrite = noIO, noIO
 		if c.root || (m.uid >= 0 && uint32(m.uid) == c.uid) { // others' io is unreadable: never try
-			if r, w, cw, ok := readIO("/proc/" + e.Name() + "/io"); ok {
+			var r, w, cw float64
+			var ok bool
+			if c.buf, err = readInto("/proc/"+e.Name()+"/io", c.buf); err == nil {
+				r, w, cw, ok = parseIO(c.buf)
+			}
+			if ok {
 				p.DiskRead, p.DiskWrite = metric.Of(r), metric.Of(m.netWrites(w, cw))
 				c.meta[k] = m
 			} else {
@@ -263,28 +269,43 @@ var ioDenied = metric.Unavailable("not readable")
 
 // readIO reads storage bytes (read_bytes, write_bytes, cancelled_write_bytes) from /proc/PID/io.
 func readIO(path string) (r, w, cancelled float64, ok bool) {
-	b, err := os.ReadFile(path)
+	b, err := readInto(path, nil)
 	if err != nil {
 		return 0, 0, 0, false
 	}
+	return parseIO(b)
+}
+
+// parseIO picks the three storage counters out of /proc/PID/io without copying the file.
+func parseIO(b []byte) (r, w, cancelled float64, ok bool) {
 	found := 0
-	for _, line := range strings.Split(string(b), "\n") {
-		k, v, ok := strings.Cut(line, ": ")
+	for len(b) > 0 {
+		line := b
+		if i := bytes.IndexByte(b, '\n'); i >= 0 {
+			line, b = b[:i], b[i+1:]
+		} else {
+			b = nil
+		}
+		k, v, ok := bytes.Cut(line, []byte(": "))
 		if !ok {
 			continue
 		}
-		n, err := strconv.ParseFloat(v, 64)
-		if err != nil {
+		var dst *float64
+		switch string(k) { // no allocation: the compiler compares in place
+		case "read_bytes":
+			dst, found = &r, found+1
+		case "write_bytes":
+			dst, found = &w, found+1
+		case "cancelled_write_bytes":
+			dst = &cancelled
+		default:
 			continue
 		}
-		switch k {
-		case "read_bytes":
-			r, found = n, found+1
-		case "write_bytes":
-			w, found = n, found+1
-		case "cancelled_write_bytes":
-			cancelled = n
+		n, err := strconv.ParseUint(string(v), 10, 64)
+		if err != nil {
+			return 0, 0, 0, false
 		}
+		*dst = float64(n)
 	}
 	return r, w, cancelled, found == 2
 }
