@@ -34,6 +34,9 @@ type tableState struct {
 	ghostUntil time.Time
 
 	bodyY, bodyH int // where rows were drawn, for the mouse
+
+	follow     string // the followed row's id: pinned on top, selected, kept after it exits
+	followLast *row   // its last copy, shown once it has exited
 }
 
 func newTableState() tableState {
@@ -187,7 +190,10 @@ func (m *Model) refreshRows(procs []engine.ProcSample, now time.Time) []row {
 		}
 		t.v.growth = m.eng.Growth(at)
 	}
-	rows := buildRows(procs, t.v)
+	if t.follow != "" && t.sel != "" && t.sel != t.follow && t.rows != nil {
+		m.stopFollow("stopped following") // the user moved the selection away
+	}
+	rows := m.pinFollowed(procs, buildRows(procs, t.v), now)
 	idx := indexOf(rows, t.sel)
 	switch {
 	case idx >= 0:
@@ -346,6 +352,9 @@ func (m *Model) tableTitle(l layout, shown, total int) ([]seg, []seg) {
 		mode = "every process"
 	}
 	segs := []seg{{"Processes", m.bold(th.FG)}, m.sep(), {count, m.st(th.Muted)}, m.sep(), {mode, m.st(th.Muted)}}
+	if t.follow != "" && len(t.rows) > 0 && t.rows[0].id == t.follow {
+		segs = append(segs, m.sep(), seg{"following " + t.rows[0].name, m.bold(m.pick())})
+	}
 	if n := len(m.tags); n > 0 {
 		segs = append(segs, m.sep(), seg{strconv.Itoa(n) + " tagged", m.bold(th.Danger)})
 	}
@@ -398,7 +407,11 @@ func (m *Model) drawRow(c *draw.Canvas, cols []column, x0, y, w int, r row, spar
 	}
 	if r.exited {
 		c.Map(draw.Rect{X: x0, Y: y, W: w, H: 1}, func(s draw.Style) draw.Style { return draw.Style{FG: th.Muted, BG: s.BG} })
-		c.Text(x0+1+cols[0].w+colGap(cols, 0), y, cols[1].w, r.name+" exited", m.st(th.Muted), th.Glyph.Ellipsis)
+		label := r.name + " exited"
+		if !r.exitedAt.IsZero() {
+			label += " " + clock(r.exitedAt)
+		}
+		c.Text(x0+1+cols[0].w+colGap(cols, 0), y, cols[1].w, label, m.st(th.Muted), th.Glyph.Ellipsis)
 	}
 	if !selected {
 		if m.tagged(r) { // tagged for a kill: a red dot where the selection bar goes

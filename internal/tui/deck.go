@@ -896,6 +896,8 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		pairs = nil // the overlay shows its own keys
 	case m.comparing:
 		pairs = [][2]string{{"esc", "close"}}
+	case m.tbl.follow != "" && !m.mo.rewind && !(m.detailsOpen && l.size != Wide):
+		pairs = [][2]string{{"f", "unfollow"}, {"x", "kill"}, {"/", "filter"}, {"[", "rewind"}}
 	case len(m.tags) > 0 && !m.mo.rewind:
 		pairs = [][2]string{{"x", "kill tagged"}, {"K", "signal"}, {"r", "renice"}, {"space", "tag"}, {"esc", "untag all"}}
 	case m.pending == "m":

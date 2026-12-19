@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/knnedy/procstream/internal/collector"
 	"github.com/knnedy/procstream/internal/engine"
@@ -49,22 +50,23 @@ type view struct {
 
 // row is one line of the table: a process, or a group of processes sharing a name.
 type row struct {
-	id      string // stable across refreshes: "p:pid:start" or "g:name"
-	key     collector.Key
-	group   bool
-	open    bool // group expanded
-	name    string
-	count   int
-	members []engine.ProcSample
-	cpu     float64 // NaN when no member has a CPU value yet
-	rss     uint64
-	threads int32
-	user    string
-	risky   bool // root or another user's: kill needs a typed "yes"
-	cmd     string
-	prefix  string // tree branch glyphs before the name
-	depth   int
-	exited  bool
+	id       string // stable across refreshes: "p:pid:start" or "g:name"
+	key      collector.Key
+	group    bool
+	open     bool // group expanded
+	name     string
+	count    int
+	members  []engine.ProcSample
+	cpu      float64 // NaN when no member has a CPU value yet
+	rss      uint64
+	threads  int32
+	user     string
+	risky    bool // root or another user's: kill needs a typed "yes"
+	cmd      string
+	prefix   string // tree branch glyphs before the name
+	depth    int
+	exited   bool
+	exitedAt time.Time // when a followed process exited, for its obituary
 }
 
 func procID(k collector.Key) string {

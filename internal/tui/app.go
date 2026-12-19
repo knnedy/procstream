@@ -247,6 +247,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		return tea.Quit
 	case "w":
 		m.selectCulprit()
+	case "f":
+		m.toggleFollow()
 	case "x":
 		m.openKill()
 	case "K":
@@ -311,6 +313,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 			m.detailsOpen = false
 		} else if m.rw.on {
 			m.goLive()
+		} else if t.follow != "" {
+			m.stopFollow("")
 		} else if t.v.filter != "" {
 			t.v.filter, t.viewMoved = "", true
 		} else if len(m.tags) > 0 {

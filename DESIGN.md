@@ -125,6 +125,12 @@ Header; the what's wrong line; four tiles of 20 columns showing value, one fact 
 - **User:** root and other users in `time`, as a reminder that kill asks first.
 - **LAST 2 MIN:** that process's CPU on a square-root scale, in one colour per row (its current load's).
 - **Selection:** follows the process (pid + start time), never the row index.
+- **Follow (`f`):** pins the selected process or group (with its open children) above the sorted
+  rows, kept selected so the details panel tracks it; a filter never hides it. The title says
+  `following pipewire` (amber in rewind). When it exits, the row stays, muted:
+  `pipewire exited 14:21:12` with `peak 1.4 GiB · 98%` in the command column, until unfollowed.
+  `f` again, `esc`, or moving the selection away stops it ("stopped following"). In rewind it is
+  pinned only where it exists at the cursor's moment.
 - **Leak watch:** a process whose memory grew steadily over 10 minutes (watched 5+ min, +64 MiB or
   more, rising in every third of the span) shows `↗ +420 MiB/10m` in `time` at the start of COMMAND
   (after the name in compact); the `s` cycle includes growing (`↗MEM`).
