@@ -33,6 +33,12 @@ func replay(t *testing.T, path string) (*engine.Engine, collector.Static) {
 	if err := json.Unmarshal(b, &rec); err != nil {
 		t.Fatal(err)
 	}
+	return play(t, rec)
+}
+
+// play runs a recording through a real engine with a clock that follows the samples.
+func play(t *testing.T, rec recording) (*engine.Engine, collector.Static) {
+	t.Helper()
 	var clock time.Time
 	eng := engine.New(&collector.Fake{Frames: rec.Frames, Cmdlines: rec.Cmdlines},
 		engine.Config{Now: func() time.Time { return clock }})
@@ -50,7 +56,7 @@ func replay(t *testing.T, path string) (*engine.Engine, collector.Static) {
 }
 
 // TestShot renders the deck from a recording into .ansi files for VHS. Opt in:
-// PROCSTREAM_SHOT=/path/rec.json PROCSTREAM_SHOT_OUT=/dir go test -run Shot ./internal/tui/
+// PROCSTREAM_SHOT=/path/rec.json (or fake) PROCSTREAM_SHOT_OUT=/dir go test -run Shot ./internal/tui/
 // pick selects the first row named name.
 func pick(m *Model, name string) {
 	m.render()
@@ -82,7 +88,14 @@ func TestShot(t *testing.T) {
 	if u := os.Getenv("PROCSTREAM_SHOT_USER"); u != "" { // made-up recordings name a made-up user
 		userName = u
 	}
-	eng, static := replay(t, path)
+	var eng *engine.Engine
+	var static collector.Static
+	if path == "fake" { // the made-up laptop, as the goldens and README use
+		eng, static = play(t, fakeLaptop())
+		userName = "dev"
+	} else {
+		eng, static = replay(t, path)
+	}
 	type shot struct {
 		name string
 		w, h int

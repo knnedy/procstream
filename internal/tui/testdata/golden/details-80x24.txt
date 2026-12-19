@@ -1,0 +1,24 @@
+ ◆ procstream   dev@laptop                             bat 62%   ● LIVE   14:27 
+  ▲ CPU   cargo (7 processes) is using 3.8 of 4 cores · 92°C · start…   w  show 
+╭─ C╭─ cargo · 41790 ──────────────────────────────────────────────────────╮───╮
+│ 82│                                                                      │iB │
+│ ▇▇│  cargo                                                               │▇▇ │
+╰───│  cargo build --release                                               │───╯
+╭─ P│                                                                      │───╮
+│   │  CPU  43%        43% of one core                                     │N  │
+│   │  ······················▁▁▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅▅  │█  │
+│▌  │                                                                      │▅  │
+│   │  MEM  88 MiB     peak 88 MiB                                         │▄  │
+│   │  ······················████████████████████████████████████████████  │▃  │
+│   │                                                                      │▂  │
+│   │                                                                      │▂  │
+│   │  user      dev                                                       │▂  │
+│   │  threads   12                                                        │▁  │
+│   │  disk      read 0 B/s · write 1.5 MiB/s                              │   │
+│  3│  started   14:26:13 · 1m18s ago                                      │   │
+│   │  state     running                                                   │   │
+│   │                                                                      │   │
+│   │   x  kill   r  renice   K  signal   t  tree                          │   │
+╰───╰──────────────────────────────────────────────────────────────────────╯───╯
+  HISTORY  ▕·································▁▁▁▁▁▁▁▁▁▁▁▁▄▁▁▁▁▁▁▁▁▇▇▇▏ ● LIVE   
+  esc  close   j  next   k  previous                           ?  help  q  quit 

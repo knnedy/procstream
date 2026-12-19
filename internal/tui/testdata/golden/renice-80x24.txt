@@ -1,0 +1,24 @@
+ ◆ procstream   dev@laptop                             bat 62%   ● LIVE   14:27 
+  ▲ CPU   cargo (7 processes) is using 3.8 of 4 cores · 92°C · start…   w  show 
+╭─╭─ Renice · containerd · 1571 ─────────────────────────────────────────────╮─╮
+│ │                                                                          │ │
+│ │    19      lowest                                                        │ │
+╰─│    15                                                                    │─╯
+╭─│    10      low                                                           │─╮
+│ │    5                                                                     │ │
+│ │    0       normal                                                        │ │
+│ │  ▌ −5                                                                    │ │
+│ │    −10     high                                                          │ │
+│ │    −15                                                                   │ │
+│ │    −20     highest                                                       │ │
+│ │                                                                          │ │
+│ │  1 process · 17 MiB · root                                               │ │
+│ │  /usr/bin/containerd                                                     │ │
+│ │                                                                          │ │
+│ │  ▲ Owned by root (1): type yes to renice.                                │ │
+│ │                                                                          │ │
+│▌│   j k  choose   ⏎  set −5 (then type yes)   esc  cancel                  │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  HISTORY  ▕·································▁▁▁▁▁▁▁▁▁▁▁▁▄▁▁▁▁▁▁▁▁▇▇▇▏ ● LIVE   
+                                                               ?  help  q  quit 

@@ -1,4 +1,4 @@
-.PHONY: build run dev test check install clean
+.PHONY: build run dev test check golden install clean
 
 # Pure Go, like the release builds.
 export CGO_ENABLED=0
@@ -27,6 +27,11 @@ check:
 	GOOS=windows go vet ./...
 	GOOS=darwin GOARCH=arm64 go build -o /dev/null ./cmd/procstream
 	GOOS=windows go build -o /dev/null ./cmd/procstream
+
+# Rewrite the golden screens after an intended UI change; review the diff before committing.
+golden:
+	go test ./internal/tui -run Golden -update
+	git diff --stat internal/tui/testdata/golden
 
 # Put the binary on your PATH, replacing /usr/local/bin/procstream (asks for your password).
 install: build

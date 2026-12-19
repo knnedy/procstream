@@ -1,0 +1,24 @@
+ ◆ procstream   dev@laptop                             bat 62%   ● LIVE   14:27 
+  ▲ CPU   cargo (7 processes) is using 3.8 of 4 cores · 92°C · start…   w  show 
+╭─ CPU ────────────╮╭─ MEMORY ─────────╮╭─ NETWORK ────────╮╭─ DISK ───────────╮
+│ 82%  top 99%     ││ 6.1 GiB  52%     ││ ↓1.4 MiB ↑53 KiB ││ r19 MiB w3.7 MiB │
+│ ▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ ││ ██████████────── ││ ███████████▇████ ││ ███▇█▇▇██▇████▇▇ │
+╰──────────────────╯╰──────────────────╯╰──────────────────╯╰──────────────────╯
+╭─ Processes · 80 · tree ──────────────────────────────────────────────────────╮
+│     PID NAME                         USER           MEM   CPU%▾  LAST 2 MIN  │
+│▌      1 systemd                      root        14 MiB     0.0              │
+│    3749 ├ gnome-shell                dev        132 MiB     3.4  ▁▁▁▁▁▁▁▁▁▁  │
+│    5100 │ ├ firefox ↗                dev        1.6 GiB     2.1      ▁▁▁▁▁▁  │
+│    5101 │ │ ├ firefox                dev        240 MiB     1.9        ▁▁▁   │
+│    5102 │ │ ├ firefox                dev        180 MiB     1.8     ▁▁▁  ▁▁  │
+│    5103 │ │ ├ firefox                dev        120 MiB     0.4              │
+│    5104 │ │ ├ firefox                dev         90 MiB     0.4              │
+│    5105 │ │ ├ firefox                dev         70 MiB     0.4              │
+│    5106 │ │ ├ firefox                dev         50 MiB     0.4              │
+│    5107 │ │ ├ firefox                dev         30 MiB     0.4              │
+│    5108 │ │ └ firefox                dev         20 MiB     0.4              │
+│    2981 │ ├ Xwayland                 dev         74 MiB     1.4              │
+│  396165 │ ├ ptyxis                   dev        128 MiB     1.1              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  HISTORY  ▕·································▁▁▁▁▁▁▁▁▁▁▁▁▄▁▁▁▁▁▁▁▁▇▇▇▏ ● LIVE   
+  /  filter   ⏎  details   x  kill   s  sort   a  group        ?  help  q  quit 

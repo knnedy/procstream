@@ -1,0 +1,24 @@
+ ◆ procstream   dev@laptop                  ◀ 14:25:02 · 2m30s ago    esc  live 
+ a╭─ Compare · 14:25:02 → now ───────────────────────────────── 2m30s apart ─╮  
+╭─│                                                                          │─╮
+│ │              then          now           change                          │ │
+│ │  CPU         12%           82%           +71%                            │ │
+╰─│  memory      5.2 GiB       6.1 GiB       +922 MiB                        │─╯
+╭─│  swap        1.7 GiB       1.7 GiB       no change                       │─╮
+│ │  network     74 KiB/s      1.4 MiB/s     +1.3 MiB/s                      │ │
+│▌│  disk        401 KiB/s     22 MiB/s      +22 MiB/s                       │ │
+│ │                                                                          │ │
+│ │  ▲ STARTED                           ↗ GREW MOST                         │ │
+│ │    rustc ×4          1.7 GiB  296%     firefox                 +225 MiB  │ │
+│ │    +3 more                                                               │ │
+│ │                                      ▲ BUSIER                            │ │
+│ │  ▼ EXITED                              none                              │ │
+│ │    rustc              peak 1.4 GiB                                       │ │
+│ │    chrome             peak 1.4 GiB                                       │ │
+│ │                                                                          │ │
+│ │                                                                          │ │
+│ │   esc  close                                                             │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  ◀ REWIND  ▕·······························▁▁▁▁▁▁▁▁▁▁▁▃▄▁▁▁▁▁█▁▇▇▇▏ 2m30s ago  
+  esc  close                                                   ?  help  q  quit 

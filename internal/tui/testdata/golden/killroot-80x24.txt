@@ -1,0 +1,24 @@
+ ◆ procstream   dev@laptop                             bat 62%   ● LIVE   14:27 
+  ▲ CPU   cargo (7 processes) is using 3.8 of 4 cores · 92°C · start…   w  show 
+╭─ CPU ────────────╮╭─ MEMORY ─────────╮╭─ NETWORK ────────╮╭─ DISK ───────────╮
+│ 82%  top 99%     ││ 6.1 GiB  52%     ││ ↓1.4 MiB ↑53 KiB ││ r19 MiB w3.7 MiB │
+│ ▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ ││ ██████████────── ││ ███████████▇████ ││ ███▇█▇▇██▇████▇▇ │
+╰─╭─ Kill · containerd · 1571 ───────────────────────────────────────────────╮─╯
+╭─│                                                                          │─╮
+│ │  1 process · 17 MiB · root                                               │ │
+│ │  /usr/bin/containerd                                                     │ │
+│ │                                                                          │ │
+│ │  Sends SIGTERM, then SIGKILL after 3 s to any still running.             │ │
+│ │  Run by the containerd service, which may restart it.                    │ │
+│ │  systemctl stop containerd keeps it down.                                │ │
+│ │  ▲ Owned by root (1): type yes to kill.                                  │ │
+│ │                                                                          │ │
+│ │  type yes ye▌    esc  cancel                                             │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│  396165 ptyxis                       dev        128 MiB     1.1              │
+│    2210 pipewire                     dev         18 MiB     0.8              │
+│▌   1571 containerd                   root        17 MiB     0.4              │
+│    1102 NetworkManager               root        21 MiB     0.2              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+  HISTORY  ▕·································▁▁▁▁▁▁▁▁▁▁▁▁▄▁▁▁▁▁▁▁▁▇▇▇▏ ● LIVE   
+                                                               ?  help  q  quit 

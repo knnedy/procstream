@@ -1,0 +1,24 @@
+ ◆ procstream   dev@laptop                             bat 62%   ● LIVE   14:27 
+ ╭─ Keys · esc or ? closes ───────────────────────────────────────────────────╮ 
+╭│  Move                                 Rewind                               │╮
+││   j k          down / up               [ ]          one sample back / on   ││
+││   g G          top / bottom            { }          one minute back / on   ││
+╰│   ctrl+d u     half a page             n N          next / previous spike  │╯
+╭│   l h          open / close group      p            freeze now             │╮
+││   ⏎            open group or details   m '          mark / jump to a mark  ││
+││   1-4          chart cpu/mem/net/disk  c            compare with now       ││
+││                                        esc          back to live           ││
+││  View                                                                      ││
+││   /            filter                 Filter                               ││
+││   s S          sort column / reverse   cpu>50       percent of one core    ││
+││   a            group by app or not     mem>1G       also K M G, <          ││
+││   t            tree                    user:root    pid:1,2 threads>100    ││
+││   w            select what's wrong     state:zombie name: cmd:             ││
+││   f            follow, pinned on top   svc:nginx    container:any          ││
+││                                        !term        negate a term          ││
+││  Act                                                                       ││
+││   space        tag                    Mouse                                ││
+││   x            kill                    click        select, open a chart   ││
+╰│  j k scroll for more                                                       │╯
+ ╰────────────────────────────────────────────────────────────────────────────╯ 
+  esc  close                                                            q  quit 

@@ -135,10 +135,13 @@ Feature freeze until v0.3.0 ships and has had about a week of daily use. Parked 
   on save, never upload.
 - Config file: remember theme, sort, interval and the other flags.
 - GPU: users will ask (btop has it); no CGO-free source on every OS, hard to test here (Intel HD).
+  Way in: Linux sysfs first (AMD gpu_busy_percent, VRAM, temp; Intel gt_cur_freq_mhz only, busy
+  % needs root perf counters), then NVIDIA via nvidia-smi when someone can test it; macOS
+  unavailable; Windows perf counters maybe. Hidden entirely where nothing is readable.
 - Skipped: per-process network traffic (Linux needs root and eBPF; would be blank for most).
 
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery, per-process disk I/O, services and containers done; item 8 complete; 9 motion, 10 flags and doctor done; 11 verification started: the first push in a while showed macOS/Windows test failures (Unix-shaped fixtures, timer precision, locale), fixed; CI green on all three at 4556343. README still describes the v0.2 web dashboard: rewrite with the release. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery, per-process disk I/O, services and containers done; item 8 complete; 9 motion, 10 flags and doctor done; 11 verification: goldens done (20 screens from an in-code fake laptop, make golden), colour depths checked; the first push in a while showed macOS/Windows test failures (Unix-shaped fixtures, timer precision, locale), fixed; CI green on all three at 4556343. README still describes the v0.2 web dashboard: rewrite with the release. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 
