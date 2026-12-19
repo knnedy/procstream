@@ -28,8 +28,9 @@ done
 # detect OS
 OS="$(uname -s)"
 case "$OS" in
-  Linux) OS="linux" ;;
-  *)     error "unsupported OS: $OS. ProcStream only supports Linux." ;;
+  Linux)  OS="linux" ;;
+  Darwin) OS="darwin" ;;  # curl downloads carry no quarantine flag, so the unsigned binary runs
+  *)      error "unsupported OS: $OS. On Windows, download the zip from the releases page." ;;
 esac
 
 # detect architecture

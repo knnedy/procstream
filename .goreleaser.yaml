@@ -12,6 +12,8 @@ builds:
       - CGO_ENABLED=0
     goos:
       - linux
+      - darwin
+      - windows
     goarch:
       - amd64
       - arm64
@@ -20,6 +22,10 @@ archives:
   - id: procstream
     formats:
       - tar.gz
+    format_overrides: # v0.2.1's update looks for procstream_<ver>_linux_<arch>.tar.gz: keep it
+      - goos: windows
+        formats:
+          - zip
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - README.md
