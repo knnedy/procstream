@@ -239,6 +239,9 @@ func Hex(c color.Color) string {
 
 // DetectDepth reads the terminal and NO_COLOR, CLICOLOR and COLORTERM from env.
 func DetectDepth(out io.Writer, env []string) Depth {
+	if NoColorEnv(env) {
+		return NoColor
+	}
 	switch colorprofile.Detect(out, env) {
 	case colorprofile.TrueColor:
 		return TrueColor
@@ -248,6 +251,16 @@ func DetectDepth(out io.Writer, env []string) Depth {
 		return ANSI16
 	}
 	return NoColor
+}
+
+// NoColorEnv reports NO_COLOR as no-color.org defines it: set and not empty, whatever its value.
+func NoColorEnv(env []string) bool {
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "NO_COLOR="); ok && v != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // ParseDepth reads --color: auto, truecolor, 256, 16 or none.

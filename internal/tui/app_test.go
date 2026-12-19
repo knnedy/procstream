@@ -108,3 +108,15 @@ func TestStartOptionsShapeTheList(t *testing.T) {
 		t.Error("a bad sort is refused")
 	}
 }
+
+func TestAChosenThemeBringsItsBackground(t *testing.T) {
+	eng := engine.New(&collector.Fake{}, engine.Config{})
+	light := New(eng, collector.Static{}, nil, theme.New(theme.Light, theme.TrueColor, true), Options{Theme: "light"})
+	if v := light.View(); v.BackgroundColor == nil || v.ForegroundColor == nil {
+		t.Fatal("--theme light paints its own background, so a dark terminal cannot hide its text")
+	}
+	auto := New(eng, collector.Static{}, nil, theme.New(theme.Dark, theme.TrueColor, true), Options{})
+	if v := auto.View(); v.BackgroundColor != nil {
+		t.Fatal("auto keeps the terminal's own background")
+	}
+}

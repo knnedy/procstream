@@ -48,11 +48,14 @@ hue. Amber means only rewind and timestamps of the past.
   between the terminal and ProcStream. Panels are borders; focus is a border in the metric's colour.
   The only tints (keycaps, selected row) are derived from the background the terminal reports.
 - **Dimmed** (after the rewind cursor, behind overlays): each colour blended 62% toward the background.
-- **Theme** follows the terminal background (detected); `--theme dark|light` overrides.
+- **Theme** follows the terminal background (detected); `--theme dark|light` overrides, and then
+  brings its own background and text colour (`bg` token) for the session, so light on a dark
+  terminal stays readable; the terminal's colours return on exit.
 - **256-colour** terminals use the nearest colour. **16-colour** terminals use the explicit column above,
   so meaning survives.
 - **`NO_COLOR` or `--color none`:** no colour. Hierarchy comes from bold, dim and glyphs; nothing depends
-  on colour alone.
+  on colour alone. `NO_COLOR` counts when set and not empty (no-color.org), and holds even when the
+  terminal later reports truecolour; `--color` beats it.
 
 ## Glyphs
 

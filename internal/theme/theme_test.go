@@ -3,6 +3,7 @@ package theme
 import (
 	"bytes"
 	"image/color"
+	"io"
 	"math"
 	"os"
 	"reflect"
@@ -233,5 +234,16 @@ func TestGlyphsAreOneCellWide(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+func TestNoColorFollowsTheStandard(t *testing.T) {
+	for env, want := range map[string]bool{"NO_COLOR=1": true, "NO_COLOR=0": true, "NO_COLOR=": false, "TERM=xterm": false} {
+		if got := NoColorEnv([]string{env}); got != want {
+			t.Errorf("%s: %v, want %v (set and not empty means no colour)", env, got, want)
+		}
+	}
+	if d := DetectDepth(io.Discard, []string{"TERM=xterm-256color", "COLORTERM=truecolor", "NO_COLOR=yes"}); d != NoColor {
+		t.Errorf("NO_COLOR=yes gives %v", d)
 	}
 }

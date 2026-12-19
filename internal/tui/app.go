@@ -455,6 +455,11 @@ func (m *Model) View() tea.View {
 		v.MouseMode = tea.MouseModeCellMotion
 	}
 	v.WindowTitle = "procstream"
+	if !m.autoTheme && (m.th.Depth == theme.TrueColor || m.th.Depth == theme.ANSI256) {
+		// a chosen theme brings its own background, so light on a dark terminal stays readable;
+		// the terminal's own colours come back on exit
+		v.BackgroundColor, v.ForegroundColor = m.th.Bg, m.th.FG
+	}
 	return v
 }
 
@@ -490,6 +495,9 @@ func Run(ctx context.Context, eng *engine.Engine, static collector.Static, opts 
 	mode := theme.Dark
 	if strings.EqualFold(opts.Theme, "light") {
 		mode = theme.Light
+	}
+	if (opts.Color == "" || opts.Color == "auto") && theme.NoColorEnv(os.Environ()) {
+		opts.Color = "none" // NO_COLOR holds even when the terminal later says it has colour
 	}
 	th, err := theme.Detect(mode, opts.Color)
 	if err != nil {
