@@ -1,0 +1,262 @@
+// Package engine samples a Collector on tiered intervals and turns counters into rates.
+package engine
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	"github.com/knnedy/procstream/internal/collector"
+	"github.com/knnedy/procstream/internal/metric"
+)
+
+// Config sets sampling intervals; zero values take the defaults.
+type Config struct {
+	SystemEvery time.Duration // default 1s
+	ProcsEvery  time.Duration // default 2s
+	History     time.Duration // default 30m
+}
+
+func (c Config) withDefaults() Config {
+	if c.SystemEvery <= 0 {
+		c.SystemEvery = time.Second
+	}
+	if c.ProcsEvery <= 0 {
+		c.ProcsEvery = 2 * time.Second
+	}
+	if c.History <= 0 {
+		c.History = 30 * time.Minute
+	}
+	return c
+}
+
+// SystemSample is machine-wide state at one moment, with rates over the previous interval.
+type SystemSample struct {
+	At    time.Time
+	Gap   bool         // the previous sample is too far back (suspend, clock jump); rates are unavailable
+	CPU   metric.Value // busy share of all CPUs, 0..1
+	Cores []metric.Value
+	Freq  metric.Value // MHz
+
+	MemTotal, MemUsed, MemAvailable, MemCached metric.Value // bytes
+	SwapTotal, SwapUsed                        metric.Value
+
+	NetRx, NetTx        metric.Value // bytes per second
+	DiskRead, DiskWrite metric.Value // bytes per second
+	Disks               []collector.Disk
+	Load                [3]metric.Value
+	Uptime              metric.Value
+}
+
+// ProcSample is one process at one moment.
+type ProcSample struct {
+	Key     collector.Key
+	PPID    int32
+	Name    string
+	User    string
+	UID     int32
+	CPU     metric.Value // percent of one core over the last interval
+	RSS     uint64
+	Threads int32
+	Cmd     string
+}
+
+// ProcSnapshot is every process at one moment.
+type ProcSnapshot struct {
+	At    time.Time
+	Gap   bool
+	Procs []ProcSample
+}
+
+// Engine owns all sampling state. Its Sample methods are not safe to call concurrently
+// with each other; Run serialises them. Latest* getters are safe from any goroutine.
+type Engine struct {
+	c   collector.Collector
+	cfg Config
+
+	prevSys     *collector.System
+	prevProcs   map[collector.Key]procPrev
+	prevProcsAt time.Time
+	cmds        map[collector.Key]string
+	now         func() time.Time // injectable for tests
+
+	mu    sync.RWMutex
+	sys   SystemSample
+	procs ProcSnapshot
+}
+
+type procPrev struct {
+	cpuTime float64
+}
+
+// New returns an engine over c.
+func New(c collector.Collector, cfg Config) *Engine {
+	return &Engine{c: c, cfg: cfg.withDefaults(), prevProcs: map[collector.Key]procPrev{}, cmds: map[collector.Key]string{}, now: time.Now}
+}
+
+// gapAfter says how late a sample may be before rates across it are meaningless.
+func gapAfter(every time.Duration) time.Duration { return 3*every + time.Second }
+
+// isGap reports a suspend (monotonic time far past the interval) or a wall-clock jump.
+func isGap(prev, cur time.Time, every time.Duration) bool {
+	mono := cur.Sub(prev)
+	wall := cur.Round(0).Sub(prev.Round(0))
+	return mono > gapAfter(every) || absDur(wall-mono) > 2*time.Second
+}
+
+func absDur(d time.Duration) time.Duration {
+	if d < 0 {
+		return -d
+	}
+	return d
+}
+
+// SampleSystem reads the collector once and returns the derived sample.
+func (e *Engine) SampleSystem(ctx context.Context) (SystemSample, error) {
+	raw, err := e.c.System(ctx)
+	if err != nil {
+		return SystemSample{}, err
+	}
+	s := SystemSample{
+		At: raw.At, Freq: raw.FreqMHz,
+		MemTotal: raw.MemTotal, MemUsed: raw.MemUsed, MemAvailable: raw.MemAvailable, MemCached: raw.MemCached,
+		SwapTotal: raw.SwapTotal, SwapUsed: raw.SwapUsed,
+		Disks: raw.Disks, Load: raw.Load, Uptime: raw.Uptime,
+	}
+	warming := metric.Unavailable("warming up")
+	s.CPU, s.NetRx, s.NetTx, s.DiskRead, s.DiskWrite = warming, warming, warming, warming, warming
+	for range raw.Cores {
+		s.Cores = append(s.Cores, warming)
+	}
+	if p := e.prevSys; p != nil {
+		if isGap(p.At, raw.At, e.cfg.SystemEvery) {
+			s.Gap = true
+			gap := metric.Unavailable("gap in sampling")
+			s.CPU, s.NetRx, s.NetTx, s.DiskRead, s.DiskWrite = gap, gap, gap, gap, gap
+		} else {
+			dt := raw.At.Sub(p.At).Seconds()
+			s.CPU = busyShare(p.CPU, raw.CPU)
+			for i := range raw.Cores {
+				if i < len(p.Cores) {
+					s.Cores[i] = busyShare(p.Cores[i], raw.Cores[i])
+				}
+			}
+			s.NetRx, s.NetTx = rate(p.NetRx, raw.NetRx, dt), rate(p.NetTx, raw.NetTx, dt)
+			s.DiskRead, s.DiskWrite = rate(p.DiskRead, raw.DiskRead, dt), rate(p.DiskWrite, raw.DiskWrite, dt)
+		}
+	}
+	e.prevSys = &raw
+	e.mu.Lock()
+	e.sys = s
+	e.mu.Unlock()
+	return s, nil
+}
+
+func busyShare(prev, cur collector.CPUTimes) metric.Value {
+	dt := cur.Total - prev.Total
+	if dt <= 0 {
+		return metric.Unavailable("no CPU time elapsed")
+	}
+	v := (cur.Busy - prev.Busy) / dt
+	return metric.Of(min(1, max(0, v)))
+}
+
+// rate turns two cumulative counters into a per-second rate; a counter that went
+// backwards was reset, so that one interval is unavailable rather than a huge number.
+func rate(prev, cur metric.Value, dt float64) metric.Value {
+	d := cur.Sub(prev)
+	v, ok := d.Get()
+	if !ok {
+		return d
+	}
+	if v < 0 {
+		return metric.Unavailable("counter reset")
+	}
+	if dt <= 0 {
+		return metric.Unavailable("no time elapsed")
+	}
+	return metric.Of(v / dt)
+}
+
+// SampleProcs lists processes and derives per-process CPU from the previous scan.
+func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
+	raw, err := e.c.Processes(ctx)
+	if err != nil {
+		return ProcSnapshot{}, err
+	}
+	now := e.now()
+	gap := !e.prevProcsAt.IsZero() && isGap(e.prevProcsAt, now, e.cfg.ProcsEvery)
+	dt := now.Sub(e.prevProcsAt).Seconds()
+	snap := ProcSnapshot{At: now, Gap: gap, Procs: make([]ProcSample, 0, len(raw))}
+	next := make(map[collector.Key]procPrev, len(raw))
+	for _, p := range raw {
+		k := p.Key()
+		ps := ProcSample{Key: k, PPID: p.PPID, Name: p.Name, User: p.User, UID: p.UID, RSS: p.RSS, Threads: p.Threads}
+		prev, seen := e.prevProcs[k]
+		switch {
+		case gap:
+			ps.CPU = metric.Unavailable("gap in sampling")
+		case seen && dt > 0:
+			ps.CPU = metric.Of(max(0, (p.CPUTime-prev.cpuTime)/dt*100))
+		case !e.prevProcsAt.IsZero() && p.Start >= e.prevProcsAt.UnixMilli():
+			// Started since the last scan: its whole CPU time belongs to this interval.
+			life := float64(now.UnixMilli()-p.Start) / 1000
+			ps.CPU = metric.Of(max(0, p.CPUTime/max(life, 0.001)*100))
+		default:
+			ps.CPU = metric.Unavailable("warming up")
+		}
+		cmd, ok := e.cmds[k]
+		if !ok {
+			cmd, _ = e.c.Cmdline(ctx, p.PID)
+			e.cmds[k] = cmd
+		}
+		ps.Cmd = cmd
+		next[k] = procPrev{cpuTime: p.CPUTime}
+		snap.Procs = append(snap.Procs, ps)
+	}
+	for k := range e.cmds {
+		if _, ok := next[k]; !ok {
+			delete(e.cmds, k)
+		}
+	}
+	e.prevProcs, e.prevProcsAt = next, now
+	e.mu.Lock()
+	e.procs = snap
+	e.mu.Unlock()
+	return snap, nil
+}
+
+// LatestSystem returns the most recent system sample.
+func (e *Engine) LatestSystem() SystemSample {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.sys
+}
+
+// LatestProcs returns the most recent process snapshot.
+func (e *Engine) LatestProcs() ProcSnapshot {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.procs
+}
+
+// Run samples on the configured tiers until ctx ends. Errors skip one tick; they are
+// usually a process or device vanishing mid-read.
+func (e *Engine) Run(ctx context.Context) {
+	sysT := time.NewTicker(e.cfg.SystemEvery)
+	procT := time.NewTicker(e.cfg.ProcsEvery)
+	defer sysT.Stop()
+	defer procT.Stop()
+	e.SampleSystem(ctx)
+	e.SampleProcs(ctx)
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-sysT.C:
+			e.SampleSystem(ctx)
+		case <-procT.C:
+			e.SampleProcs(ctx)
+		}
+	}
+}

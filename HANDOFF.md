@@ -12,7 +12,8 @@
   4. [x] gopsutil system collector
   5. [x] process collector (Linux /proc fast path, cached usernames)
      bench on i5-4210U, 321 procs: Processes 9.4 ms, System 3.9 ms (6.5k allocs, trim later) ≈ 0.9% core at 2s/1s
-  6. [ ] engine sampler (1s system, 2s processes, rates from elapsed time)
+  6. [x] engine sampler (1s system, 2s processes, rates from elapsed time)
+     checked against top: same order, per-process CPU within a few points
   7. [ ] history ring buffer (30 min) + start/exit events + gaps
   8. [ ] subscribers, pause when unwatched, self CPU/RAM
   9. [ ] procctl: safe kill (pid+start time check), Windows terminate
@@ -60,7 +61,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 6 (engine sampler).
+1. Continue Step 1 at item 7 (history ring buffer + events).
 
 ## Constraints to remember
 

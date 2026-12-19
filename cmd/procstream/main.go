@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"sort"
 	"time"
 
-	"github.com/knnedy/procstream/internal/metrics"
+	"github.com/knnedy/procstream/internal/collector"
+	"github.com/knnedy/procstream/internal/engine"
+	"github.com/knnedy/procstream/internal/metric"
 	"github.com/knnedy/procstream/internal/update"
 )
 
@@ -30,25 +33,73 @@ func main() {
 }
 
 func printSample() error {
-	if _, err := metrics.Collect(); err != nil { // primes CPU and network counters
+	ctx := context.Background()
+	e := engine.New(collector.NewGopsutil(), engine.Config{})
+	// Two samples a second apart: rates need a previous counter to compare against.
+	if _, err := e.SampleSystem(ctx); err != nil {
+		return err
+	}
+	if _, err := e.SampleProcs(ctx); err != nil {
 		return err
 	}
 	time.Sleep(time.Second)
-	s, err := metrics.Collect()
+	s, err := e.SampleSystem(ctx)
 	if err != nil {
 		return err
 	}
-	fmt.Printf("cpu   %5.1f%%  (%d cores)\n", s.CPU, len(s.CPUCores))
-	fmt.Printf("mem   %5.1f%%  %s / %s\n", s.RAM, gib(s.RAMUsed), gib(s.RAMTotal))
-	fmt.Printf("swap  %5.1f%%  %s / %s\n", s.SwapPercent, gib(s.SwapUsed), gib(s.SwapTotal))
-	fmt.Printf("disk  %5.1f%%  %s / %s\n", s.DiskPercent, gib(s.DiskUsed), gib(s.DiskTotal))
-	fmt.Printf("net   down %s/s  up %s/s\n", kib(s.NetRecvPerSec), kib(s.NetSentPerSec))
-	fmt.Println("\nThe terminal UI is being rebuilt; this is a temporary text view.")
+	ps, err := e.SampleProcs(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Printf("cpu   %s  (%d cores, %s MHz)\n", pct(s.CPU), len(s.Cores), num(s.Freq, 0))
+	fmt.Printf("mem   %s / %s  (cache %s)\n", gib(s.MemUsed), gib(s.MemTotal), gib(s.MemCached))
+	fmt.Printf("swap  %s / %s\n", gib(s.SwapUsed), gib(s.SwapTotal))
+	fmt.Printf("net   down %s/s  up %s/s\n", kib(s.NetRx), kib(s.NetTx))
+	fmt.Printf("disk  read %s/s  write %s/s\n", kib(s.DiskRead), kib(s.DiskWrite))
+	for _, d := range s.Disks {
+		fmt.Printf("      %-20s %5.1f%% of %.0f GiB\n", d.Mount, float64(d.Used)/float64(d.Total)*100, float64(d.Total)/(1<<30))
+	}
+	sort.Slice(ps.Procs, func(i, j int) bool { return ps.Procs[i].CPU.Or(-1) > ps.Procs[j].CPU.Or(-1) })
+	fmt.Printf("\n%7s  %-18s %-10s %7s %8s\n", "PID", "NAME", "USER", "CPU%", "MEM")
+	for _, p := range ps.Procs[:min(8, len(ps.Procs))] {
+		fmt.Printf("%7d  %-18.18s %-10.10s %7s %8s\n", p.Key.PID, p.Name, p.User, num(p.CPU, 1), gib(metric.Of(float64(p.RSS))))
+	}
+	fmt.Printf("\n%d processes. The terminal UI is being rebuilt; this is a temporary text view.\n", len(ps.Procs))
 	return nil
 }
 
-func gib(b uint64) string { return fmt.Sprintf("%.1f GiB", float64(b)/(1<<30)) }
-func kib(b uint64) string { return fmt.Sprintf("%.1f KiB", float64(b)/(1<<10)) }
+func pct(v metric.Value) string {
+	if f, ok := v.Get(); ok {
+		return fmt.Sprintf("%5.1f%%", f*100)
+	}
+	return "n/a (" + v.Reason() + ")"
+}
+
+func num(v metric.Value, prec int) string {
+	if f, ok := v.Get(); ok {
+		return fmt.Sprintf("%.*f", prec, f)
+	}
+	return "n/a"
+}
+
+func gib(v metric.Value) string {
+	f, ok := v.Get()
+	switch {
+	case !ok:
+		return "n/a"
+	case f >= 1<<30:
+		return fmt.Sprintf("%.1f GiB", f/(1<<30))
+	default:
+		return fmt.Sprintf("%.0f MiB", f/(1<<20))
+	}
+}
+
+func kib(v metric.Value) string {
+	if f, ok := v.Get(); ok {
+		return fmt.Sprintf("%.1f KiB", f/(1<<10))
+	}
+	return "n/a (" + v.Reason() + ")"
+}
 
 // runUpdate handles `procstream update [-y]`.
 func runUpdate(args []string) int {
