@@ -22,7 +22,8 @@
      Linux pins the target with a pidfd before the identity check; macOS/BSD check then kill (tiny race, documented); Windows holds the process handle. Tree uses PPID+start, not killpg
   10. [x] CI on linux/macos/windows, bump actions (Node 20 warning)
       actions bumped to checkout v7, setup-go v7, goreleaser-action v7 (Node 24). Matrix NOT run yet: branch not pushed. Locally: 6 cgo-free targets build, tests compile for darwin+windows
-  11. [ ] measure against the 34.7% baseline
+  11. [x] measure against the 34.7% baseline
+      i5-4210U, 326 procs, load ~3, full 30 min history, 60 s steady state: 1.40% of one core (was 34.7%), RSS 23.8 MiB (was 13.6, no history then). Rerun: PROCSTREAM_FOOTPRINT=1 go test -run Footprint -v ./internal/engine/
 
 ## Step 0 findings (2026-12-19)
 
@@ -65,7 +66,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 11 (measure vs the 34.7% / 13.6 MiB baseline).
+1. Step 1 done. Waiting for the user before Step 2 (TUI per DESIGN.md).
 
 ## Constraints to remember
 
