@@ -78,6 +78,9 @@ func Ago(d time.Duration) string {
 	case d < time.Minute:
 		return fmt.Sprintf("%ds ago", int(d.Seconds()))
 	}
+	if d >= time.Hour { // past an hour, seconds are noise: "2h 11m ago", "3d 4h ago"
+		return Uptime(d) + " ago"
+	}
 	m, s := int(d.Minutes()), int(d.Seconds())%60
 	if s == 0 {
 		return fmt.Sprintf("%dm ago", m)

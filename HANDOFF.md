@@ -93,8 +93,8 @@ One commit each; build and tests pass before every commit. Packages: internal/th
        terminal), big chart shrinks to fit. Key bar lists only keys that work; q quit pinned.
        Checked dark, light, 16-colour and no-colour. Review renders: TestShot + a scratchpad
        Chrome renderer (VHS only at the end, for README).
-   G. collector gaps, collector first: process state in details; per-interface network so
-       the tile names the busiest interface. REVIEW.
+   G. [x] collector gaps: process state in details (Linux; macOS/Windows n/a: macOS needs a
+       ps per process, Windows has none); per-interface network, tile names the busiest.
    R5. what's wrong line (counts a process family: "cargo and 6 children"), leak watch,
        details overlay on 80x24. REVIEW.
 6. rewind: [ ] { }, freeze (p), spike jump (n N), marks (m '), compare (c), amber cursor on
@@ -127,7 +127,7 @@ Decisions (2026-12-19):
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); next G (process state, per-interface network). `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); G done; next R5 (what's wrong line, leak watch, 80x24 details overlay). `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

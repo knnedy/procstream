@@ -132,7 +132,7 @@ func TestFormat(t *testing.T) {
 		Percent(metric.Of(0.042)): "4.2%", Percent(metric.Of(0.42)): "42%",
 		CorePercent(metric.Of(250)): "250%",
 		Ago(400 * time.Millisecond): "now", Ago(12 * time.Second): "12s ago",
-		Ago(72 * time.Second): "1m12s ago", Ago(5 * time.Minute): "5m ago",
+		Ago(72 * time.Second): "1m12s ago", Ago(5 * time.Minute): "5m ago", Ago(131*time.Minute + 55*time.Second): "2h 11m ago",
 		Uptime(76 * time.Hour): "3d 4h", Uptime(312 * time.Minute): "5h 12m", Uptime(9 * time.Minute): "9m",
 	}
 	for got, want := range cases {
