@@ -30,6 +30,7 @@ type Gopsutil struct {
 	freqPaths []string
 	freqOnce  sync.Once
 	users     userCache
+	temps     tempCache
 }
 
 // NewGopsutil returns a collector for the current OS.
@@ -65,6 +66,7 @@ func (g *Gopsutil) System(ctx context.Context) (System, error) {
 		}
 	}
 	s.FreqMHz = g.freq()
+	s.CPUTemp = g.temps.get(ctx)
 
 	if vm, err := mem.VirtualMemoryWithContext(ctx); err == nil {
 		s.MemTotal = metric.Of(float64(vm.Total))

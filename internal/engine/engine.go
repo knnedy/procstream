@@ -46,6 +46,7 @@ type SystemSample struct {
 	CPU   metric.Value // busy share of all CPUs, 0..1
 	Cores []metric.Value
 	Freq  metric.Value // MHz
+	Temp  metric.Value // CPU °C
 
 	MemTotal, MemUsed, MemAvailable, MemCached metric.Value // bytes
 	SwapTotal, SwapUsed                        metric.Value
@@ -142,7 +143,7 @@ func (e *Engine) SampleSystem(ctx context.Context) (SystemSample, error) {
 		return SystemSample{}, err
 	}
 	s := SystemSample{
-		At: raw.At, Freq: raw.FreqMHz,
+		At: raw.At, Freq: raw.FreqMHz, Temp: raw.CPUTemp,
 		MemTotal: raw.MemTotal, MemUsed: raw.MemUsed, MemAvailable: raw.MemAvailable, MemCached: raw.MemCached,
 		SwapTotal: raw.SwapTotal, SwapUsed: raw.SwapUsed,
 		Disks: raw.Disks, Load: raw.Load, Uptime: raw.Uptime,

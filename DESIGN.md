@@ -90,11 +90,18 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
    `w` (or a click on the line) selects the culprit. When all is well the row reads "all quiet" in
    `muted`, with the busiest app. A family is a process and its descendants, stopping below shells,
    terminals and desktops, and never crossing users. Thresholds (10 s average, on/off so it never
-   flickers): CPU 75/60%, memory 90/85% (95% outranks CPU), swap 50/40%, disk 50/30 MiB/s.
+   flickers): CPU 75/60%, memory 90/85% (95% outranks CPU), swap 50/40%, disk 50/30 MiB/s,
+   CPU temperature 90/85 °C. Heat joins the CPU sentence when the CPU is busy (`… 3.6 of 4 cores ·
+   92°C`); hot while idle gets its own `▲ HOT` line: "the CPU is at 94°C while mostly idle; check
+   the fan and vents".
 3. **Tiles (8 rows):** four equal panels titled `1 CPU`, `2 MEMORY`, `3 NETWORK`, `4 DISK`.
    - Big number (CPU %, memory used, download rate, disk read rate) in the metric's colour, unit beside it.
    - Two facts at the right: CPU top core and frequency; memory total and swap; upload and interface;
-     disk write and device.
+     disk write and device. CPU adds a third, `temp 74°C`, on the CPU heat ramp (50 °C cool, 95 °C
+     the top), absent when unavailable. Compact shows the temperature after `top 99%` when it fits.
+   - Temperature: the CPU package sensor (Linux hwmon: coretemp, k10temp, zenpower, cpu_thermal,
+     else acpitz; macOS IOKit; Windows WMI, which needs admin, else "temperatures need admin on
+     Windows"). Read at most every 5 s; it rewinds with the rest.
    - A sparkline (memory: a used/cache/free meter) and one caption (load, legend, scale).
    - The tile whose chart is open has a border and title in its own colour.
 4. **Big chart (11 rows):** titled with the metric and window (`CPU · last 2½ min`).

@@ -104,3 +104,30 @@ func TestWSelectsTheCulprit(t *testing.T) {
 		t.Fatalf("w selected %q", selName(m))
 	}
 }
+
+func TestHotCPUJoinsTheCPULineOrStandsAlone(t *testing.T) {
+	at := func(cpu, temp float64) (string, string) {
+		m := testModel()
+		var hist []engine.SystemSample
+		for s := 0; s < 10; s++ {
+			h := sysAt(s, cpu, 0.5)
+			h.Temp = metric.Of(temp)
+			hist = append(hist, h)
+		}
+		tag, segs := m.diagnose(hist[len(hist)-1], hist, build)
+		var b strings.Builder
+		for _, s := range segs {
+			b.WriteString(s.text)
+		}
+		return tag, b.String()
+	}
+	if tag, text := at(0.85, 93); tag != "CPU" || !strings.Contains(text, "4 cores · 93°C") {
+		t.Errorf("busy and hot: %s %q", tag, text)
+	}
+	if tag, text := at(0.1, 94); tag != "HOT" || !strings.Contains(text, "94°C while mostly idle; check the fan") {
+		t.Errorf("idle and hot: %s %q", tag, text)
+	}
+	if tag, _ := at(0.1, 80); tag != "" {
+		t.Errorf("80°C is normal: %s", tag)
+	}
+}

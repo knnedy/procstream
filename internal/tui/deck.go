@@ -390,6 +390,9 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 				fact = append(fact, seg{fmt.Sprintf("  %.1f GHz", f/1000), m.st(th.Sub)})
 			}
 			facts[1] = fact
+			if t, ok := s.Temp.Get(); ok {
+				facts[2] = []seg{{"temp ", m.st(th.Muted)}, {m.degrees(t), m.bold(m.tempColor(t))}}
+			}
 			if s.Load[0].OK() {
 				caption = []seg{{fmt.Sprintf("load %.2f %.2f %.2f", s.Load[0].Or(0), s.Load[1].Or(0), s.Load[2].Or(0)), m.st(th.Muted)}}
 			}
@@ -583,6 +586,9 @@ func (m *Model) drawCompactTiles(c *draw.Canvas, y int, s engine.SystemSample, h
 			vals = []seg{{or(s.CPU, draw.Percent), m.bold(th.FG)}}
 			if b, ok := busiest(s.Cores).Get(); ok {
 				vals = append(vals, seg{fmt.Sprintf("  top %.0f%%", b*100), m.st(th.Muted)})
+			}
+			if t, ok := s.Temp.Get(); ok && width(vals...)+6 <= sw {
+				vals = append(vals, seg{" " + m.degrees(t), m.bold(m.tempColor(t))})
 			}
 			draw.Spark(c, x, ir.Y+1, sw, series(hist, sw, span, now, func(h engine.SystemSample) metric.Value { return h.CPU }), g, th.CPU)
 		case chartMem:

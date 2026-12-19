@@ -2,6 +2,7 @@ package tui
 
 import (
 	"fmt"
+	"image/color"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ const (
 	memOn, memOff    = 0.90, 0.85
 	swapOn, swapOff  = 0.50, 0.40
 	diskOn, diskOff  = 50 << 20, 30 << 20 // bytes per second, read plus write
+	hotOn, hotOff    = 90.0, 85.0         // CPU °C: where most chips start to slow themselves
 	memUrgent        = 0.95               // memory this full outranks CPU
 	diagMinFamilyCPU = 10.0               // a family below this is not worth naming
 )
@@ -29,6 +31,7 @@ const (
 	diagCPU diagKind = iota
 	diagMem
 	diagDisk
+	diagHot
 	numDiag
 )
 
@@ -147,6 +150,12 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 		return r + w, ok1 && ok2
 	})
 	swap, swapOK := share(s.SwapUsed, s.SwapTotal).Get()
+	temp, tempOK := recent(hist, now, win, func(h engine.SystemSample) (float64, bool) { return h.Temp.Get() })
+	d.hysteresis(diagHot, temp, tempOK, hotOn, hotOff, now)
+	hot := seg{}
+	if d.on[diagHot] {
+		hot = seg{" " + th.Glyph.Dot + " " + m.degrees(temp), m.bold(m.tempColor(temp))}
+	}
 	d.hysteresis(diagCPU, cpu, cpuOK, cpuOn, cpuOff, now)
 	d.hysteresis(diagDisk, disk, diskOK, diskOn, diskOff, now)
 	wasMem := d.on[diagMem]
@@ -160,9 +169,9 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 	d.culprit = collector.Key{}
 	dot := " " + th.Glyph.Dot + " "
 	muted := m.st(th.Muted)
-	order := []diagKind{diagCPU, diagMem, diagDisk}
+	order := []diagKind{diagCPU, diagMem, diagDisk, diagHot}
 	if memOK && mem >= memUrgent {
-		order = []diagKind{diagMem, diagCPU, diagDisk}
+		order = []diagKind{diagMem, diagCPU, diagDisk, diagHot}
 	}
 	for _, k := range order {
 		if !d.on[k] {
@@ -172,11 +181,12 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 		case diagCPU:
 			f := top(fams, func(f *family) float64 { return f.cpu })
 			if f == nil || f.cpu < diagMinFamilyCPU {
-				return "CPU", []seg{{fmt.Sprintf("the CPU is %.0f%% busy, spread over many processes", cpu*100), m.st(th.Sub)}}
+				return "CPU", []seg{{fmt.Sprintf("the CPU is %.0f%% busy, spread over many processes", cpu*100), m.st(th.Sub)}, hot}
 			}
 			d.culprit = f.root.Key
 			out := append(m.familyName(f), seg{" is using ", m.st(th.Sub)},
 				seg{fmt.Sprintf("%.1f of %.0f cores", f.cpu/100, cores), m.bold(th.CPU(min(1, f.cpu/100/cores)))})
+			out = append(out, hot)
 			if f.root.Key.Start > 0 {
 				out = append(out, seg{dot + "started " + draw.Ago(now.Sub(time.UnixMilli(f.root.Key.Start))), muted})
 			}
@@ -205,6 +215,9 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 			}
 			return "DISK", []seg{{"the disk is busy " + verb + " ", m.st(th.Sub)}, {draw.Bytes(rate) + "/s", m.bold(th.Disk)},
 				{dot + "for " + strings.TrimSuffix(draw.Ago(now.Sub(d.since[k])), " ago"), muted}}
+		case diagHot:
+			return "HOT", []seg{{"the CPU is at ", m.st(th.Sub)}, {m.degrees(temp), m.bold(m.tempColor(temp))},
+				{" while mostly idle; check the fan and vents", m.st(th.Sub)}}
 		}
 	}
 	quiet := []seg{{"all quiet", muted}}
@@ -279,4 +292,17 @@ func (m *Model) selectCulprit() {
 		}
 		return false
 	})
+}
+
+// degrees is "74°C", or "74C" without Unicode.
+func (m *Model) degrees(c float64) string {
+	if m.th.Glyph.Unicode {
+		return fmt.Sprintf("%.0f°C", c)
+	}
+	return fmt.Sprintf("%.0fC", c)
+}
+
+// tempColor puts a temperature on the CPU heat ramp: 50 °C is cool, 95 °C is the top.
+func (m *Model) tempColor(c float64) color.Color {
+	return m.th.CPU(max(0, min(1, (c-50)/45)))
 }
