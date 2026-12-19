@@ -7,6 +7,7 @@ import (
 	"image/color"
 	"os"
 	"strings"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
@@ -70,10 +71,14 @@ type Model struct {
 	chart          int         // the big chart: chartCPU, chartMem, chartNet or chartDisk
 	tileY0, tileY1 int         // rows the tiles were drawn on, for the mouse
 
-	rw       rewindState // the cursor into history; off is live
-	mo       moment      // what the current frame shows, resolved once per frame
-	strips   []timeStrip // where a click or drag picks a moment
-	dragging bool        // the left button went down on a time strip
+	rw        rewindState // the cursor into history; off is live
+	mo        moment      // what the current frame shows, resolved once per frame
+	strips    []timeStrip // where a click or drag picks a moment
+	dragging  bool        // the left button went down on a time strip
+	marks     map[rune]time.Time
+	pending   string // "m" or "'" waiting for its letter
+	note      note   // a short message in the key bar
+	comparing bool   // the compare overlay is open
 }
 
 // New builds the model; th is the starting theme until the terminal reports its background.
@@ -197,6 +202,17 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.pending != "" {
+		m.markKey(k.String())
+		return nil
+	}
+	if m.comparing && k.String() != "esc" && k.String() != "c" && k.String() != "q" {
+		return nil // the overlay is modal: esc or c closes it
+	}
+	if k.String() == "c" {
+		m.toggleCompare()
+		return nil
+	}
 	if m.rewindKey(k.String()) {
 		return nil
 	}
@@ -256,7 +272,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 			}
 		}
 	case "esc":
-		if m.detailsOpen {
+		if m.comparing {
+			m.comparing = false
+		} else if m.detailsOpen {
 			m.detailsOpen = false
 		} else if m.rw.on {
 			m.goLive()

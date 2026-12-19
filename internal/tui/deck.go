@@ -211,7 +211,9 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawTable(c, body, l)
 	m.drawHistoryBar(c, m.h-2, hist, m.mo.live)
 	m.drawKeys(c, l)
-	if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
+	if m.comparing {
+		m.drawCompare(c)
+	} else if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
 		draw.Dim(c, draw.Rect{X: 0, Y: 0, W: m.w, H: m.h - 1}, m.th)
 		r := draw.Rect{X: 4, Y: 2, W: m.w - 8, H: m.h - 4}
 		c.Clear(r)
@@ -684,6 +686,7 @@ func (m *Model) drawHero(c *draw.Canvas, r draw.Rect, s engine.SystemSample, his
 		m.line(c, lx, ir.Y+chartH-1, 6, seg{lOut, m.st(cOut)})
 	}
 	m.drawAxis(c, cx, cw, ir.Y+chartH, span)
+	m.drawMarks(c, m.strips[len(m.strips)-1], r.Y)
 	if m.mo.rewind {
 		x := cx + cw - 1 - int(now.Sub(m.mo.at)*time.Duration(cw)/span)
 		m.drawCursor(c, body, x, r.Y)
@@ -842,6 +845,7 @@ func (m *Model) drawHistoryBar(c *draw.Canvas, y int, hist []engine.SystemSample
 	}
 	draw.Spark(c, x+1, y, sw, vals, g, th.CPU)
 	m.strips = append(m.strips, timeStrip{x: x + 1, w: sw, y0: y, y1: y + 1, span: historySpan, end: now})
+	m.drawMarks(c, m.strips[len(m.strips)-1], y)
 	if m.mo.rewind {
 		cx := x + sw - int(now.Sub(m.mo.at)*time.Duration(sw)/historySpan)
 		if cx+1 < x+1+sw {
@@ -883,6 +887,16 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 			pairs = append(pairs, [2]string{enter, "details"})
 		}
 	}
+	switch {
+	case m.comparing:
+		pairs = [][2]string{{"esc", "close"}}
+	case m.pending == "m":
+		pairs = [][2]string{{"a-z", "name this moment"}, {"esc", "cancel"}}
+	case m.pending == "'":
+		pairs = [][2]string{{"a-z", "jump to mark"}, {"esc", "cancel"}}
+	case m.mo.rewind && !(m.detailsOpen && l.size != Wide):
+		pairs = append(pairs[:2], append([][2]string{{"n N", "spike"}, {"m", "mark"}}, pairs[2:]...)...)
+	}
 	// Quit is pinned to the right, so it is the one key that never falls off a narrow screen.
 	quitW := draw.KeycapWidth("q", "quit")
 	rw := width(right...)
@@ -894,6 +908,10 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	draw.Keycap(c, qx, y, qx+quitW, "q", "quit", th)
 	limit := qx - 2
 	x := 1
+	if time.Now().Before(m.note.until) { // a message takes the place of the keys for a moment
+		m.line(c, x, y, limit-x, seg{m.note.text, m.bold(th.Time)})
+		return
+	}
 	for _, p := range pairs {
 		if x+draw.KeycapWidth(p[0], p[1]) > limit {
 			break

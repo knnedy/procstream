@@ -103,6 +103,9 @@ func TestShot(t *testing.T) {
 		{"rewind", 160, 48, rewindToChrome, nil},
 		{"rewind", 80, 24, rewindToChrome, nil},
 		{"rewind", 120, 30, rewindToChrome, nil},
+		{"spike", 160, 48, func(m *Model) { press(m, "N", "m", "a", "N") }, nil},
+		{"compare", 160, 48, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
+		{"compare", 80, 24, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
 		{"details", 80, 24, func(m *Model) {
 			for _, r := range m.tbl.rows {
 				if !r.group {

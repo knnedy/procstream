@@ -14,6 +14,7 @@ import (
 // averaged over the last diagWindow, so the line never flickers.
 const (
 	diagWindow       = 10 * time.Second
+	rewindWindow     = 3 * time.Second
 	cpuOn, cpuOff    = 0.75, 0.60
 	memOn, memOff    = 0.90, 0.85
 	swapOn, swapOff  = 0.50, 0.40
@@ -105,10 +106,10 @@ func top(fs map[collector.Key]*family, by func(*family) float64) *family {
 }
 
 // recent averages f over the samples in the last diagWindow.
-func recent(hist []engine.SystemSample, now time.Time, f func(engine.SystemSample) (float64, bool)) (float64, bool) {
+func recent(hist []engine.SystemSample, now time.Time, win time.Duration, f func(engine.SystemSample) (float64, bool)) (float64, bool) {
 	sum, n := 0.0, 0
 	for _, s := range hist {
-		if d := now.Sub(s.At); d >= 0 && d <= diagWindow { // never after the moment shown
+		if d := now.Sub(s.At); d >= 0 && d <= win { // never after the moment shown
 			if v, ok := f(s); ok {
 				sum += v
 				n++
@@ -134,9 +135,13 @@ func (d *diagState) hysteresis(k diagKind, v float64, ok bool, on, off float64, 
 // all is well and the sentence is the calm summary.
 func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, procs []engine.ProcSample) (string, []seg) {
 	th, d, now := m.th, &m.diag, s.At
-	cpu, cpuOK := recent(hist, now, func(h engine.SystemSample) (float64, bool) { return h.CPU.Get() })
-	mem, memOK := recent(hist, now, func(h engine.SystemSample) (float64, bool) { return share(h.MemUsed, h.MemTotal).Get() })
-	disk, diskOK := recent(hist, now, func(h engine.SystemSample) (float64, bool) {
+	win := diagWindow
+	if m.mo.rewind {
+		win = rewindWindow // one moment, judged on its own: no long average to smooth it
+	}
+	cpu, cpuOK := recent(hist, now, win, func(h engine.SystemSample) (float64, bool) { return h.CPU.Get() })
+	mem, memOK := recent(hist, now, win, func(h engine.SystemSample) (float64, bool) { return share(h.MemUsed, h.MemTotal).Get() })
+	disk, diskOK := recent(hist, now, win, func(h engine.SystemSample) (float64, bool) {
 		r, ok1 := h.DiskRead.Get()
 		w, ok2 := h.DiskWrite.Get()
 		return r + w, ok1 && ok2

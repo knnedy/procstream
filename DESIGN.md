@@ -151,8 +151,21 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   The cursor stops at the oldest sample; `esc` returns to live (after closing an overlay).
 - **Freeze:** `p` enters rewind at the current moment, so rows stop moving while you read; the
   badge says `frozen` until time moves on. `p` again returns to live.
-- **Marks:** `m` names the current moment; `'` jumps to a mark.
-- **Compare:** `c` shows what changed between the cursor and now: started, exited, biggest growers.
+- **Spikes:** found on the focused chart's metric over the whole history: runs over the usual
+  level (the median) by a quarter of the way to the top, at least 15 points for CPU and memory,
+  at least double and real traffic for network and disk; a 3 s dip does not split one. The cursor
+  lands where it got bad (90% of its top) plus 2 s, so a process sample has caught up and the list
+  shows the cause. From live, `n` or `N` jumps to the latest. A note says when there is none.
+- **Marks:** `m` then a letter names the moment shown; `'` then a letter jumps to it. Letters sit
+  reversed in `time` on the history bar and on the chart's top border. Marks older than the
+  history are dropped when used.
+- **Notes:** short messages ("mark a at 14:03:12", "no earlier spike") replace the keys for 3 s.
+- **Compare:** `c` opens a framed overlay, `Compare · 14:03:12 → now`, sized to its content: the
+  system then, now and the change (warm `time` for more load, calm `ok` for less, `no change`),
+  then by app: started (with what they use now), exited (with their peak), grew most and busier
+  (apps present at both moments). Only notable processes count as started or exited. From live it
+  compares with 5 minutes ago. It is modal: `esc` or `c` closes it.
+- **Judging a past moment:** the what's wrong line averages 3 s instead of 10 s in rewind.
 - **What changes:** the big chart zooms out to the whole history with an amber cursor and dims after it;
   tiles show the cursor's values with the time in their border (wide only: compact tiles have no room,
   the header badge says when); the table and details show that moment. Processes that have exited

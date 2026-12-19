@@ -128,3 +128,80 @@ func TestClickingTheHistoryBarScrubs(t *testing.T) {
 		t.Fatalf("dragging scrubs further back: %v", d)
 	}
 }
+
+func cpuSamples(vals ...float64) []engine.SystemSample {
+	var out []engine.SystemSample
+	for i, v := range vals {
+		out = append(out, engine.SystemSample{At: t0.Add(time.Duration(i) * time.Second), CPU: metric.Of(v)})
+	}
+	return out
+}
+
+func TestSpikesFindBigAndSmallBurstsButNotNoise(t *testing.T) {
+	vals := make([]float64, 120)
+	for i := range vals {
+		vals[i] = 0.08 + 0.04*float64(i%3)/2 // noise between 8% and 12%
+	}
+	for i := 30; i < 40; i++ {
+		vals[i] = 0.40 // a small burst
+	}
+	vals[60] = 0.05 // a dip is not a spike
+	for i := 90; i < 115; i++ {
+		vals[i] = 0.85 // a build
+		if i == 100 {
+			vals[i] = 0.2 // a 1 s dip does not split it
+		}
+	}
+	sp := spikes(cpuSamples(vals...), chartCPU)
+	if len(sp) != 2 || !sp[0].Equal(t0.Add(32*time.Second)) || !sp[1].Equal(t0.Add(92*time.Second)) {
+		t.Fatalf("spikes = %v", sp)
+	}
+	if sp := spikes(cpuSamples(vals[:25]...), chartCPU); len(sp) != 0 {
+		t.Fatalf("noise alone has no spikes: %v", sp)
+	}
+}
+
+func TestMarksNameAMomentAndJumpBack(t *testing.T) {
+	m := rewindModel(t)
+	m.rewindTo(t0.Add(100 * time.Second))
+	press(m, "m", "a")
+	if !strings.Contains(content(m), "mark a at "+clock(t0.Add(100*time.Second))) {
+		t.Fatal("setting a mark says so")
+	}
+	press(m, "esc", "'", "a")
+	if !m.rw.on || !m.rw.at.Equal(t0.Add(100*time.Second)) {
+		t.Fatalf("' a jumps to the mark: %v", m.rw.at)
+	}
+	press(m, "'", "b")
+	if !strings.Contains(content(m), "no mark b") {
+		t.Fatal("an unknown mark says so")
+	}
+	press(m, "m", "esc")
+	if m.pending != "" || len(m.marks) != 1 {
+		t.Fatal("esc cancels a mark")
+	}
+}
+
+func TestCompareListsWhatChangedByApp(t *testing.T) {
+	m := rewindModel(t)
+	m.rewindTo(t0.Add(200 * time.Second))
+	press(m, "c")
+	out := content(m)
+	for _, want := range []string{"Compare", clock(t0.Add(200 * time.Second)), "1m40s apart", "EXITED", "worker", "peak 900 MiB", "esc  close"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("compare lacks %q", want)
+		}
+	}
+	press(m, "j")
+	if !m.comparing {
+		t.Fatal("compare is modal: other keys do nothing")
+	}
+	press(m, "esc")
+	if m.comparing || !m.rw.on {
+		t.Fatal("esc closes compare and stays at the cursor")
+	}
+	press(m, "esc", "c")
+	if !strings.Contains(content(m), "5m apart") {
+		t.Fatal("from live, compare looks 5 minutes back")
+	}
+}

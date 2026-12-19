@@ -17,6 +17,68 @@ type rewindState struct {
 	at time.Time
 }
 
+// note is a short message in the key bar, such as "mark a set"; it fades after noteFor.
+type note struct {
+	text  string
+	until time.Time
+}
+
+const noteFor = 3 * time.Second
+
+func (m *Model) say(s string) { m.note, m.dirty = note{s, time.Now().Add(noteFor)}, true }
+
+// setMark names the moment shown (the cursor, or now) with a letter.
+func (m *Model) setMark(r rune) {
+	at := m.eng.LatestSystem().At
+	if m.rw.on {
+		at = m.rw.at
+	}
+	if m.marks == nil {
+		m.marks = map[rune]time.Time{}
+	}
+	m.marks[r] = at
+	m.say("mark " + string(r) + " at " + clock(at))
+}
+
+// jumpMark moves the cursor to a mark, or says why it cannot.
+func (m *Model) jumpMark(r rune) {
+	at, ok := m.marks[r]
+	switch {
+	case !ok:
+		m.say("no mark " + string(r))
+	case at.Before(m.eng.LatestSystem().At.Add(-historySpan)):
+		delete(m.marks, r)
+		m.say("mark " + string(r) + " is older than the history")
+	default:
+		m.rewindTo(at)
+	}
+}
+
+// markKey finishes "m" or "'" with a letter; anything else cancels.
+func (m *Model) markKey(k string) {
+	p := m.pending
+	m.pending, m.dirty = "", true
+	r := []rune(k)
+	if len(r) != 1 || r[0] < 'a' || r[0] > 'z' {
+		return
+	}
+	if p == "m" {
+		m.setMark(r[0])
+	} else {
+		m.jumpMark(r[0])
+	}
+}
+
+// drawMarks puts each mark's letter on a time strip's row at its moment.
+func (m *Model) drawMarks(c *draw.Canvas, s timeStrip, y int) {
+	for r, at := range m.marks {
+		x := s.x + s.w - 1 - int(s.end.Sub(at)*time.Duration(s.w)/s.span)
+		if x >= s.x && x < s.x+s.w && !at.After(s.end) {
+			c.Set(x, y, string(r), draw.Style{FG: m.th.Time, Attr: draw.Bold | draw.Reverse})
+		}
+	}
+}
+
 // moment is what one frame shows: the live sample or the cursor's, with everything read
 // from that same instant so no panel mixes two times.
 type moment struct {
@@ -136,6 +198,12 @@ func (m *Model) rewindKey(k string) bool {
 		m.shiftRewind(-time.Minute)
 	case "}":
 		m.shiftRewind(time.Minute)
+	case "n":
+		m.jumpSpike(1)
+	case "N":
+		m.jumpSpike(-1)
+	case "m", "'":
+		m.pending = k
 	case "p":
 		if m.rw.on {
 			m.goLive()

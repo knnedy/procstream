@@ -97,7 +97,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
        ps per process, Windows has none); per-interface network, tile names the busiest.
    R5. [x] what's wrong line (counts a process family: "cargo and 6 children"), leak watch,
        details overlay on 80x24. REVIEW.
-6. [~] rewind (6a done: cursor, freeze, scrub; 6b next: n N, m ', c): [ ] { }, freeze (p), spike jump (n N), marks (m '), compare (c), amber cursor on
+6. [x] rewind: [ ] { }, freeze (p), spike jump (n N), marks (m '), compare (c), amber cursor on
    chart and history bar, tiles/table/details at the cursor moment, mouse scrub.
 7. overlays: kill (typed "yes" for risky targets, tagged with space), signal and renice
    (adds procctl.Renice), filter syntax (cpu>50 user:root), follow (f), copy (y, OSC 52 with
@@ -127,7 +127,7 @@ Decisions (2026-12-19):
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6a rewind done; next 6b (spike jump, marks, compare). `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; next 7 (overlays: kill first). `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 
