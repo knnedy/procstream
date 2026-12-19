@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"runtime"
 	"runtime/debug"
 	"sort"
 	"strconv"
@@ -26,6 +27,9 @@ import (
 var Version = "dev"
 
 func main() {
+	if runtime.GOOS == "windows" {
+		update.RemoveOld()
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "version", "-version", "--version":
