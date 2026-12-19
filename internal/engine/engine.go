@@ -83,6 +83,7 @@ type Engine struct {
 	mu    sync.RWMutex
 	sys   SystemSample
 	procs ProcSnapshot
+	hist  *history
 }
 
 type procPrev struct {
@@ -91,7 +92,7 @@ type procPrev struct {
 
 // New returns an engine over c.
 func New(c collector.Collector, cfg Config) *Engine {
-	return &Engine{c: c, cfg: cfg.withDefaults(), prevProcs: map[collector.Key]procPrev{}, cmds: map[collector.Key]string{}, now: time.Now}
+	return &Engine{c: c, cfg: cfg.withDefaults(), prevProcs: map[collector.Key]procPrev{}, cmds: map[collector.Key]string{}, now: time.Now, hist: newHistory(cfg.withDefaults())}
 }
 
 // gapAfter says how late a sample may be before rates across it are meaningless.
@@ -148,6 +149,7 @@ func (e *Engine) SampleSystem(ctx context.Context) (SystemSample, error) {
 	e.prevSys = &raw
 	e.mu.Lock()
 	e.sys = s
+	e.hist.addSystem(s)
 	e.mu.Unlock()
 	return s, nil
 }
@@ -222,6 +224,7 @@ func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
 	e.prevProcs, e.prevProcsAt = next, now
 	e.mu.Lock()
 	e.procs = snap
+	e.hist.addSnapshot(snap)
 	e.mu.Unlock()
 	return snap, nil
 }
@@ -259,4 +262,50 @@ func (e *Engine) Run(ctx context.Context) {
 			e.SampleProcs(ctx)
 		}
 	}
+}
+
+// SystemHistory returns stored system samples in [from, to], oldest first.
+func (e *Engine) SystemHistory(from, to time.Time) []SystemSample {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	var out []SystemSample
+	for i := 0; i < e.hist.sys.len(); i++ {
+		s := e.hist.sys.at(i)
+		if !s.At.Before(from) && !s.At.After(to) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// ProcsAt returns the process snapshot in effect at t (the last one at or before it).
+func (e *Engine) ProcsAt(t time.Time) (ProcSnapshot, bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	i := e.hist.snapIndexAt(t)
+	if i < 0 {
+		return ProcSnapshot{}, false
+	}
+	return e.hist.expand(e.hist.snaps.at(i)), true
+}
+
+// ProcCPU returns one process's CPU over [from, to], for sparklines and details.
+func (e *Engine) ProcCPU(k collector.Key, from, to time.Time) []Point {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.hist.cpuSeries(k, from, to)
+}
+
+// Events returns process starts and exits in [from, to], oldest first.
+func (e *Engine) Events(from, to time.Time) []Event {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	var out []Event
+	for i := 0; i < e.hist.events.len(); i++ {
+		ev := e.hist.events.at(i)
+		if !ev.At.Before(from) && !ev.At.After(to) {
+			out = append(out, ev)
+		}
+	}
+	return out
 }

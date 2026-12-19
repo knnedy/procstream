@@ -14,7 +14,8 @@
      bench on i5-4210U, 321 procs: Processes 9.4 ms, System 3.9 ms (6.5k allocs, trim later) ≈ 0.9% core at 2s/1s
   6. [x] engine sampler (1s system, 2s processes, rates from elapsed time)
      checked against top: same order, per-process CPU within a few points
-  7. [ ] history ring buffer (30 min) + start/exit events + gaps
+  7. [x] history ring buffer (30 min) + start/exit events + gaps
+     compact rows (16 B/process/snapshot, details stored once): 30 min x 320 procs = 6.4 MiB
   8. [ ] subscribers, pause when unwatched, self CPU/RAM
   9. [ ] procctl: safe kill (pid+start time check), Windows terminate
   10. [ ] CI on linux/macos/windows, bump actions (Node 20 warning)
@@ -61,7 +62,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 7 (history ring buffer + events).
+1. Continue Step 1 at item 8 (subscribers, pause when unwatched, self CPU/RAM).
 
 ## Constraints to remember
 
