@@ -381,7 +381,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 		switch i {
 		case chartCPU:
 			if v, ok := s.CPU.Get(); ok {
-				val = tileValue{num: fmt.Sprintf("%.0f", v*100), unit: "%"}
+				val = tileValue{num: fmt.Sprintf("%.0f", m.ease("cpu", v*100, 2)), unit: "%"}
 			} else {
 				val = tileValue{text: or(s.CPU, draw.Percent)}
 			}
@@ -401,7 +401,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 			}
 			draw.Spark(c, x, ir.Y+4, sw, series(hist, sw, span, now, func(h engine.SystemSample) metric.Value { return h.CPU }), g, th.CPU)
 		case chartMem:
-			val = sizeValue(s.MemUsed, "")
+			val = sizeValue(m.easeValue("mem", s.MemUsed, s.MemTotal.Or(0)/200), "")
 			facts[0] = []seg{{"of " + draw.Size(s.MemTotal), m.st(th.Muted)}}
 			if t, ok := s.SwapTotal.Get(); ok && t > 0 { // no swap configured: say so, not a fake 0%
 				facts[1] = []seg{{"swap ", m.st(th.Muted)}, {draw.Percent(share(s.SwapUsed, s.SwapTotal)), m.st(th.Sub)}}
@@ -425,7 +425,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 				vIn, vOut, fin, fout, floor = s.DiskRead, s.DiskWrite, readOf, writeOf, diskFloor
 				cIn, cOut, gIn, gOut, label = th.Disk, th.DiskOut, "r", "w", "read"
 			}
-			val = sizeValue(vIn, "/s")
+			val = sizeValue(m.easeValue(label, vIn, math.Max(4096, 0.05*vIn.Or(0))), "/s")
 			up := series(hist, sw, span, now, fin)
 			top := math.Max(floor, peak(up, series(hist, sw, span, now, fout)))
 			facts[0] = []seg{{gIn + " ", m.bold(cIn)}, {label, m.st(th.Muted)}}
@@ -539,6 +539,7 @@ func (m *Model) memMeter(c *draw.Canvas, x, y, w int, s engine.SystemSample) {
 	if math.IsNaN(used) {
 		return
 	}
+	used, withCache = m.ease("memUsed", used, 0.5/float64(w)), m.ease("memCache", withCache, 0.5/float64(w))
 	for i := 0; i < w; i++ {
 		t := (float64(i) + 0.5) / float64(w)
 		switch {
@@ -757,7 +758,7 @@ func (m *Model) coreBars(s engine.SystemSample) []coreBar {
 		if hi-lo > 1 {
 			label = fmt.Sprintf("%d-%d", lo, hi-1)
 		}
-		out = append(out, coreBar{label, b, warming(bv)})
+		out = append(out, coreBar{label, m.ease("core "+label, b, 0.03), warming(bv)})
 	}
 	return out
 }

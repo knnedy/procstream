@@ -283,7 +283,12 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 ## Motion
 
 - Charts advance one cell per sample. No tweening of charts.
-- Big numbers and meters ease to their new value over 150 ms (ease-out), at most 30 fps, only while visible.
+- Big numbers and meters ease to their new value over 150 ms (ease-out), at most 30 fps, only while visible:
+  the four tile numbers, the memory meter and the per-core bars. Ease-out cubic, from wherever the
+  value is when a new target arrives. A change too small to see jumps (CPU under 2 points, memory
+  under half a cell, rates under 5% or 4 KiB/s), so an idle machine draws no extra frames. Rewind
+  jumps: scrubbing must be instant. The frame clock runs only while something moves; animation
+  frames reuse the built rows and sparklines (≈1.3 ms against ≈2.5 ms for a full frame, 330 procs).
 - Overlays appear instantly; dimming the screen behind them is the transition.
 - Nothing redraws when nothing changed; sampling slows when the terminal loses focus.
 - `--no-motion` turns easing off.

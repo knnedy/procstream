@@ -64,6 +64,11 @@ type Model struct {
 	view   string
 	dirty  bool
 
+	eases     map[string]*easer // displayed values on their way to the latest sample
+	frameAt   time.Time         // the moment this frame is drawn for
+	animating bool              // the last frame had a value still moving
+	framing   bool              // a frame tick is pending
+
 	tbl tableState
 
 	termBg         color.Color // the background the terminal reported, nil until it does
@@ -102,7 +107,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect, portOwners: collector.PortOwners,
+		canvas:    draw.New(0, 0), dirty: true, eases: map[string]*easer{}, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect, portOwners: collector.PortOwners,
 	}
 }
 
@@ -130,7 +135,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.w, m.h, m.dirty = msg.Width, msg.Height, true
 	case updateMsg:
 		m.dirty = true
-		return m, tea.Batch(m.waitUpdate(), m.portsCmd())
+		return m, tea.Batch(m.waitUpdate(), m.portsCmd(), m.frameCmd())
+	case frameMsg:
+		return m, m.onFrame()
 	case inspectDoneMsg:
 		if m.insp != nil && m.insp.label == msg.label {
 			m.insp.pids, m.insp.results, m.insp.loading, m.dirty = msg.pids, msg.results, false, true
@@ -398,6 +405,7 @@ func depthOf(p colorprofile.Profile) theme.Depth {
 
 func (m *Model) View() tea.View {
 	if m.dirty {
+		m.frameAt, m.animating = time.Now(), false
 		m.view = m.render()
 		m.dirty = false
 	}

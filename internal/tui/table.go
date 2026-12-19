@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -35,9 +36,20 @@ type tableState struct {
 
 	bodyY, bodyH int // where rows were drawn, for the mouse
 
-	follow     string           // the followed row's id: pinned on top, selected, kept after it exits
-	shown      map[sortCol]bool // sorts whose column is on screen, for s to cycle through
-	followLast *row             // its last copy, shown once it has exited
+	follow string           // the followed row's id: pinned on top, selected, kept after it exits
+	shown  map[sortCol]bool // sorts whose column is on screen, for s to cycle through
+	built  struct {         // the last buildRows, reused while neither the snapshot nor the view moved
+		procs *engine.ProcSample
+		n     int
+		rows  []row
+	}
+	sparkCache struct {
+		at    time.Time
+		cells int
+		ids   string
+		out   map[string][]float64
+	}
+	followLast *row // its last copy, shown once it has exited
 }
 
 func newTableState() tableState {
@@ -231,7 +243,7 @@ func (m *Model) refreshRows(procs []engine.ProcSample, now time.Time) []row {
 	if t.follow != "" && t.sel != "" && t.sel != t.follow && t.rows != nil {
 		m.stopFollow("stopped following") // the user moved the selection away
 	}
-	rows := m.pinFollowed(procs, buildRows(procs, t.v), now)
+	rows := m.pinFollowed(procs, m.builtRows(procs), now)
 	idx := indexOf(rows, t.sel)
 	switch {
 	case idx >= 0:
@@ -494,6 +506,16 @@ func (m *Model) sparks(rows []row, l layout, now time.Time) map[string][]float64
 	if l.size == Wide {
 		cells = 20
 	}
+	var ids strings.Builder  // the same rows at the same moment draw the same sparklines:
+	for _, r := range rows { // animation frames between samples reuse them
+		ids.WriteString(r.id)
+		ids.WriteByte(' ')
+	}
+	sc := &m.tbl.sparkCache
+	if sc.out != nil && sc.at.Equal(now) && sc.cells == cells && sc.ids == ids.String() {
+		return sc.out
+	}
+	defer func() { sc.at, sc.cells, sc.ids = now, cells, ids.String() }()
 	var keys []collector.Key
 	for _, r := range rows {
 		for _, p := range r.members {
@@ -509,5 +531,21 @@ func (m *Model) sparks(rows []row, l layout, now time.Time) map[string][]float64
 		}
 		out[r.id] = sum
 	}
+	sc.out = out
 	return out
+}
+
+// builtRows groups and sorts procs, reusing the last result for the same snapshot and view:
+// frames between samples (motion, the 1 s system tick) then skip the work.
+func (m *Model) builtRows(procs []engine.ProcSample) []row {
+	t := &m.tbl
+	var first *engine.ProcSample
+	if len(procs) > 0 {
+		first = &procs[0]
+	}
+	b := &t.built
+	if t.viewMoved || b.rows == nil || b.procs != first || b.n != len(procs) {
+		b.procs, b.n, b.rows = first, len(procs), buildRows(procs, t.v)
+	}
+	return slices.Clone(b.rows) // callers splice into it
 }
