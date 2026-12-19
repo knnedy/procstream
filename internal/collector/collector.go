@@ -4,6 +4,7 @@ package collector
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/knnedy/procstream/internal/metric"
@@ -92,3 +93,6 @@ type Key struct {
 
 // Key returns the process identity.
 func (p Proc) Key() Key { return Key{p.PID, p.Start} }
+
+// ErrExited means the process is gone (or a zombie waiting to be reaped).
+var ErrExited = errors.New("process has exited")

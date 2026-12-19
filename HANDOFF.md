@@ -18,7 +18,8 @@
      compact rows (16 B/process/snapshot, details stored once): 30 min x 320 procs = 6.4 MiB
   8. [x] subscribers, pause when unwatched, self CPU/RAM
      Run samples only what subscribers want; nothing with no subscribers; 5x slower when idle
-  9. [ ] procctl: safe kill (pid+start time check), Windows terminate
+  9. [x] procctl: safe kill (pid+start time check), Windows terminate
+     Linux pins the target with a pidfd before the identity check; macOS/BSD check then kill (tiny race, documented); Windows holds the process handle. Tree uses PPID+start, not killpg
   10. [ ] CI on linux/macos/windows, bump actions (Node 20 warning)
   11. [ ] measure against the 34.7% baseline
 
@@ -63,7 +64,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 9 (internal/procctl safe kill).
+1. Continue Step 1 at item 10 (CI matrix linux/macos/windows, bump actions).
 
 ## Constraints to remember
 

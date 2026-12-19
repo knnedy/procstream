@@ -111,6 +111,7 @@ func (g *Gopsutil) Cmdline(_ context.Context, pid int32) (string, error) {
 
 type statFields struct {
 	comm       string
+	state      byte
 	ppid       int32
 	utime      uint64
 	stime      uint64
@@ -134,6 +135,7 @@ func parseStat(b []byte) (statFields, error) {
 	if len(f) < 22 {
 		return s, errors.New("short stat")
 	}
+	s.state = f[0][0]
 	num := func(n int) uint64 { v, _ := strconv.ParseUint(f[n-3], 10, 64); return v }
 	s.ppid = int32(num(4))
 	s.utime = num(14)
@@ -167,4 +169,34 @@ func bootTimeMs() (int64, error) {
 		}
 	}
 	return 0, errors.New("no btime in /proc/stat")
+}
+
+// Identify returns a live process's start time (ms since epoch, as in Proc.Start).
+// A zombie has exited, so it reports ErrExited.
+func Identify(pid int32) (int64, error) {
+	if pid <= 0 {
+		return 0, ErrExited
+	}
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(int(pid)) + "/stat")
+	if err != nil {
+		return 0, ErrExited
+	}
+	st, err := parseStat(b)
+	if err != nil {
+		return 0, err
+	}
+	if st.state == 'Z' || st.state == 'X' {
+		return 0, ErrExited
+	}
+	c := linuxProcs
+	c.mu.Lock()
+	if c.bootMs == 0 {
+		if c.bootMs, err = bootTimeMs(); err != nil {
+			c.mu.Unlock()
+			return 0, err
+		}
+	}
+	boot := c.bootMs
+	c.mu.Unlock()
+	return boot + st.startTicks*1000/clockTicks, nil
 }

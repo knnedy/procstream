@@ -4,6 +4,7 @@ package collector
 
 import (
 	"context"
+	"slices"
 	"sync"
 
 	"github.com/shirou/gopsutil/v4/process"
@@ -77,4 +78,20 @@ func (g *Gopsutil) Cmdline(ctx context.Context, pid int32) (string, error) {
 		return "", err
 	}
 	return p.CmdlineWithContext(ctx)
+}
+
+// Identify returns a live process's start time (ms since epoch, as in Proc.Start).
+// A zombie has exited, so it reports ErrExited.
+func Identify(pid int32) (int64, error) {
+	if pid <= 0 {
+		return 0, ErrExited
+	}
+	p, err := process.NewProcess(pid)
+	if err != nil {
+		return 0, ErrExited
+	}
+	if st, err := p.Status(); err == nil && slices.Contains(st, process.Zombie) {
+		return 0, ErrExited
+	}
+	return p.CreateTime()
 }
