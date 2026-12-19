@@ -130,6 +130,7 @@ Decisions (2026-12-19):
 ## Later: after v0.3.0 (parked 2026-12-20)
 
 Feature freeze until v0.3.0 ships and has had about a week of daily use. Parked ideas:
+- Windows setup.exe (NSIS) and desktop launchers, as in nexusql: a terminal tool is run from a terminal, so only if users ask.
 - Save and replay a recording: `S` saves the rewind buffer to a file, `procstream replay FILE`
   opens it. Candidate v0.4 headline. Recordings hold real command lines (once a token): warn
   on save, never upload.
@@ -145,7 +146,7 @@ Feature freeze until v0.3.0 ships and has had about a week of daily use. Parked 
 
 ## Constraints to remember
 
-- Windows updater (Step 3): renaming over a running .exe fails on Windows; rename the
+- [x] Windows updater (Step 3, done): renaming over a running .exe fails on Windows; rename the
   old binary aside first, then move the new one in.
 
 - v0.3 release assets must keep `procstream_<ver>_linux_<arch>.tar.gz` + `checksums.txt`,
