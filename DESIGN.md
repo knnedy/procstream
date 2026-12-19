@@ -180,6 +180,17 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 - **Kill (`x`):** target, count, memory, owner, and the plan (SIGTERM, then SIGKILL after 3 s).
   `y` confirms (red), `n`/`esc` cancels. Root, system or other users' processes require typing `yes`.
   With tagged processes (`space`), it lists them all.
+  - Target: the tagged processes, else the selected row (a group is every member). In rewind,
+    only processes still running now. Frame and title in `danger`: `Kill · firefox · 9 processes`.
+  - Body: count, memory and owners; the command for one process; the plan; then, in `muted`,
+    what is skipped: PID 1, kernel threads and ProcStream itself are never killed from here.
+    Risky targets add, in bold `danger`, `▲ Owned by root (2), postgres (1): type yes to kill.`
+    and the kill keycap appears only once `yes` is typed. The key of the kill keycap is red.
+  - The kill runs in the background; a note reports it: `chrome · 15 processes: 14 exited,
+    1 killed`. Failures stay three times longer, in `danger`, with the reason.
+  - Tagging moves the selection down, like a file manager. A tagged row shows `●` in `danger`
+    where the selection bar goes (the bar itself turns red when selected); the panel title says
+    `3 tagged`; the key bar becomes `x kill tagged · space tag · esc untag all`.
 - **Signal / renice:** `K` and `r`, same frame, with a list of choices.
 - **Filter (`/`):** inline in the panel title. Plain text matches name, command and user; `cpu>50`,
   `mem>1G`, `user:root`, `pid:123` narrow it.

@@ -21,11 +21,14 @@ type rewindState struct {
 type note struct {
 	text  string
 	until time.Time
+	bad   bool // a failure: red, and it stays longer
 }
 
 const noteFor = 3 * time.Second
 
-func (m *Model) say(s string) { m.note, m.dirty = note{s, time.Now().Add(noteFor)}, true }
+func (m *Model) say(s string) { m.note, m.dirty = note{s, time.Now().Add(noteFor), false}, true }
+
+func (m *Model) sayBad(s string) { m.note, m.dirty = note{s, time.Now().Add(3 * noteFor), true}, true }
 
 // setMark names the moment shown (the cursor, or now) with a letter.
 func (m *Model) setMark(r rune) {

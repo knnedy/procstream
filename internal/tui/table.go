@@ -346,6 +346,9 @@ func (m *Model) tableTitle(l layout, shown, total int) ([]seg, []seg) {
 		mode = "every process"
 	}
 	segs := []seg{{"Processes", m.bold(th.FG)}, m.sep(), {count, m.st(th.Muted)}, m.sep(), {mode, m.st(th.Muted)}}
+	if n := len(m.tags); n > 0 {
+		segs = append(segs, m.sep(), seg{strconv.Itoa(n) + " tagged", m.bold(th.Danger)})
+	}
 	if m.mo.rewind { // "Processes at 14:03:12 · 298"
 		segs = append([]seg{{"Processes", m.bold(th.FG)}, {" at " + clock(m.mo.at), m.st(th.Time)}}, segs[1:]...)
 	}
@@ -391,6 +394,9 @@ func (m *Model) drawRow(c *draw.Canvas, cols []column, x0, y, w int, r row, spar
 		c.Text(x0+1+cols[0].w+colGap(cols, 0), y, cols[1].w, r.name+" exited", m.st(th.Muted), th.Glyph.Ellipsis)
 	}
 	if !selected {
+		if m.tagged(r) { // tagged for a kill: a red dot where the selection bar goes
+			c.Set(x0, y, th.Glyph.Live, m.bold(th.Danger))
+		}
 		return
 	}
 	// The selected row is styled as one segment, so inner colours never break the bar.
@@ -402,6 +408,9 @@ func (m *Model) drawRow(c *draw.Canvas, cols []column, x0, y, w int, r row, spar
 		return s
 	})
 	c.Set(x0, y, th.Glyph.Select, draw.Style{FG: m.pick(), BG: c.At(x0, y).BG})
+	if m.tagged(r) {
+		c.Set(x0, y, th.Glyph.Select, draw.Style{FG: th.Danger, BG: c.At(x0, y).BG})
+	}
 }
 
 // sparkLevel maps CPU% to a bar height on a square-root scale: absolute and ordered,

@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/colorprofile"
 	"github.com/knnedy/procstream/internal/collector"
 	"github.com/knnedy/procstream/internal/engine"
+	"github.com/knnedy/procstream/internal/procctl"
 	"github.com/knnedy/procstream/internal/theme"
 	"github.com/knnedy/procstream/internal/tui/draw"
 )
@@ -79,6 +80,10 @@ type Model struct {
 	pending   string // "m" or "'" waiting for its letter
 	note      note   // a short message in the key bar
 	comparing bool   // the compare overlay is open
+
+	tags      map[collector.Key]bool // processes tagged with space for one kill
+	kill      *killState             // the open kill confirmation
+	terminate func(context.Context, []collector.Key, time.Duration) []procctl.Result
 }
 
 // New builds the model; th is the starting theme until the terminal reports its background.
@@ -87,7 +92,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(),
+		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate,
 	}
 }
 
@@ -116,6 +121,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case updateMsg:
 		m.dirty = true
 		return m, m.waitUpdate()
+	case killDoneMsg:
+		if s, bad := killReport(msg); bad {
+			m.sayBad(s)
+		} else {
+			m.say(s)
+		}
 	case tea.BackgroundColorMsg:
 		if m.autoTheme {
 			mode := theme.Dark
@@ -202,6 +213,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if m.kill != nil {
+		return m.killKey(k)
+	}
 	if m.pending != "" {
 		m.markKey(k.String())
 		return nil
@@ -222,6 +236,10 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		return tea.Quit
 	case "w":
 		m.selectCulprit()
+	case "x":
+		m.openKill()
+	case "space":
+		m.toggleTag()
 	case "1", "2", "3", "4":
 		m.chart, m.dirty = int(k.String()[0]-'1'), true
 	case "j", "down":
@@ -280,6 +298,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 			m.goLive()
 		} else if t.v.filter != "" {
 			t.v.filter, t.viewMoved = "", true
+		} else if len(m.tags) > 0 {
+			m.tags = nil // untag everything
 		}
 	}
 	return nil

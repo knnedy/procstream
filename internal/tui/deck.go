@@ -211,7 +211,9 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawTable(c, body, l)
 	m.drawHistoryBar(c, m.h-2, hist, m.mo.live)
 	m.drawKeys(c, l)
-	if m.comparing {
+	if m.kill != nil {
+		m.drawKill(c)
+	} else if m.comparing {
 		m.drawCompare(c)
 	} else if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
 		draw.Dim(c, draw.Rect{X: 0, Y: 0, W: m.w, H: m.h - 1}, m.th)
@@ -866,13 +868,13 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		enter = "⏎"
 	}
 	// Only keys that work today; kill, rewind, commands and help join as they are built.
-	pairs := [][2]string{{"/", "filter"}, {enter, "details"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}}
+	pairs := [][2]string{{"/", "filter"}, {enter, "details"}, {"x", "kill"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}}
 	if m.detailsOpen && l.size != Wide {
 		pairs = [][2]string{{"esc", "close"}, {"j", "next"}, {"k", "previous"}}
 	}
 	var right []seg
 	if l.size == Wide {
-		pairs = [][2]string{{"1-4", "chart"}, {"[", "rewind"}, {"p", "freeze"}, {"/", "filter"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}
+		pairs = [][2]string{{"1-4", "chart"}, {"/", "filter"}, {"x", "kill"}, {"[", "rewind"}, {"p", "freeze"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}
 		if u := m.eng.Self(); u.RSS.OK() { // nothing until the first scan finds us
 			right = []seg{{"procstream " + or(u.CPU, draw.CorePercent) + " " + th.Glyph.Dot + " " + or(u.RSS, draw.Size), m.st(th.Muted)}}
 		}
@@ -888,8 +890,12 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		}
 	}
 	switch {
+	case m.kill != nil:
+		pairs = nil // the confirmation shows its own keys
 	case m.comparing:
 		pairs = [][2]string{{"esc", "close"}}
+	case len(m.tags) > 0 && !m.mo.rewind:
+		pairs = [][2]string{{"x", "kill tagged"}, {"space", "tag"}, {"esc", "untag all"}}
 	case m.pending == "m":
 		pairs = [][2]string{{"a-z", "name this moment"}, {"esc", "cancel"}}
 	case m.pending == "'":

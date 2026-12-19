@@ -51,6 +51,17 @@ func replay(t *testing.T, path string) (*engine.Engine, collector.Static) {
 
 // TestShot renders the deck from a recording into .ansi files for VHS. Opt in:
 // PROCSTREAM_SHOT=/path/rec.json PROCSTREAM_SHOT_OUT=/dir go test -run Shot ./internal/tui/
+// pick selects the first row named name.
+func pick(m *Model, name string) {
+	m.render()
+	for _, r := range m.tbl.rows {
+		if r.name == name {
+			m.tbl.sel, m.tbl.picked = r.id, true
+			return
+		}
+	}
+}
+
 // rewindToChrome puts the cursor 150 s back and selects the chrome renderer that later exits.
 func rewindToChrome(m *Model) {
 	m.rewindTo(m.eng.LatestSystem().At.Add(-150 * time.Second))
@@ -103,6 +114,24 @@ func TestShot(t *testing.T) {
 		{"rewind", 160, 48, rewindToChrome, nil},
 		{"rewind", 80, 24, rewindToChrome, nil},
 		{"rewind", 120, 30, rewindToChrome, nil},
+		{"kill", 160, 48, func(m *Model) { pick(m, "firefox"); press(m, "x") }, nil},
+		{"killroot", 160, 48, func(m *Model) { pick(m, "containerd"); press(m, "x", "y", "e") }, nil},
+		{"killtags", 80, 24, func(m *Model) {
+			pick(m, "cargo")
+			press(m, "space")
+			pick(m, "cc")
+			press(m, "space")
+			pick(m, "Xwayland")
+			press(m, "space")
+			pick(m, "ld")
+			press(m, "space", "x")
+		}, nil},
+		{"tags", 160, 48, func(m *Model) {
+			pick(m, "cargo")
+			press(m, "space")
+			pick(m, "ld")
+			press(m, "space")
+		}, nil},
 		{"spike", 160, 48, func(m *Model) { press(m, "N", "m", "a", "N") }, nil},
 		{"compare", 160, 48, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
 		{"compare", 80, 24, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
