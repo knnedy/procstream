@@ -4,6 +4,8 @@
 [![release](https://img.shields.io/github/v/release/knnedy/procstream)](https://github.com/knnedy/procstream/releases/latest)
 [![license](https://img.shields.io/github/license/knnedy/procstream)](LICENSE)
 
+> **This branch is being rebuilt as a terminal UI (v0.3).** The web dashboard described below is v0.2, which lives on `main`. See [DESIGN.md](DESIGN.md) for where it is going.
+
 A lightweight, self-contained Linux system monitor that serves a real-time web dashboard over your local network. No installation required — just download and run a single binary.
 
 ![ProcStream Dashboard](https://raw.githubusercontent.com/knnedy/procstream/main/preview.png)

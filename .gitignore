@@ -1,15 +1,9 @@
 # Go
 bin/
-cmd/procstream/out/
 tmp/
 
 # GoReleaser output
 dist/
-
-# Frontend
-web/node_modules
-web/.next
-web/out
 
 # Env
 .env

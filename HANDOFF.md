@@ -4,9 +4,19 @@
 
 - Branch `rework/tui-native`. Scope: TUI-only v0.3 (see CLAUDE.md).
 - v0.2.1 is released from `main`: localhost by default, origin checks, `procstream update`.
-- Step 0 (baseline and design direction) is in progress. The user chose the mix
-  ("flight deck"); refined prototype shown in live, rewind and kill states.
-  Waiting on the user's OK on it before DESIGN.md is written.
+- Step 0 done: DESIGN.md approved (flight deck; kill on `x`, grouping on `a`).
+- Step 1 (engine) in progress. Plan, in order:
+  1. [x] remove web dashboard, HTTP server, Next.js (binary prints one text sample for now)
+  2. [ ] metric.Value (number or "unavailable, because")
+  3. [ ] Collector interface + fake
+  4. [ ] gopsutil system collector
+  5. [ ] process collector (Linux /proc fast path, cached usernames)
+  6. [ ] engine sampler (1s system, 2s processes, rates from elapsed time)
+  7. [ ] history ring buffer (30 min) + start/exit events + gaps
+  8. [ ] subscribers, pause when unwatched, self CPU/RAM
+  9. [ ] procctl: safe kill (pid+start time check), Windows terminate
+  10. [ ] CI on linux/macos/windows, bump actions (Node 20 warning)
+  11. [ ] measure against the 34.7% baseline
 
 ## Step 0 findings (2026-12-19)
 
@@ -49,8 +59,7 @@
 
 ## Next
 
-1. User approves DESIGN.md (committed, includes the x-kill / a-group key change).
-2. Step 1: engine (collector interface, bug fixes, tiered sampling, ring buffer), remove web.
+1. Continue Step 1 at item 2 (metric.Value).
 
 ## Constraints to remember
 

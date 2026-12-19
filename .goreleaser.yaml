@@ -2,12 +2,6 @@ version: 2
 
 project_name: procstream
 
-before:
-  hooks:
-    - sh -c "cd web && pnpm install && pnpm run build"
-    - rm -rf cmd/procstream/out
-    - cp -r web/out cmd/procstream/out
-
 builds:
   - id: procstream
     main: ./cmd/procstream
@@ -30,7 +24,6 @@ archives:
     files:
       - README.md
       - LICENSE
-      - preview.png
 
 checksum:
   name_template: "checksums.txt"

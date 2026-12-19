@@ -26,7 +26,7 @@ Cross-platform terminal system monitor (Linux, macOS, Windows). One pure Go bina
 ## UI
 
 - The look is the product: it must beat btop/bottom side by side. Design before code.
-- One theme token file; the existing dark theme (web/src/app/globals.css) is the starting point.
+- One theme token file; DESIGN.md defines the tokens and every visual rule.
 - Keyboard-first, vim keys, mouse, works in 80x24, degrades truecolor -> 256 -> 16; no Nerd Font required.
 - Every screen gets VHS screenshots for review and README. Motion is short, eases out and must carry meaning.
 
