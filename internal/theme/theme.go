@@ -48,6 +48,26 @@ type Theme struct {
 
 	// SelReverse means selection is shown with reverse video (16 colours, no colour).
 	SelReverse bool
+
+	cpuLUT, heatLUT []color.Color // gradients precomputed in rampSteps steps
+}
+
+// rampSteps quantises gradients: invisible to the eye, and it bounds the colours a frame uses.
+const rampSteps = 64
+
+func lut(stops []string) []color.Color {
+	out := make([]color.Color, rampSteps+1)
+	for i := range out {
+		out[i] = Ramp(float64(i)/rampSteps, stops...)
+	}
+	return out
+}
+
+func lookup(l []color.Color, v float64) color.Color {
+	if math.IsNaN(v) || v < 0 {
+		v = 0
+	}
+	return l[int(math.Round(math.Min(1, v)*rampSteps))]
 }
 
 var none color.Color = lipgloss.NoColor{}
@@ -115,6 +135,11 @@ func New(mode Mode, depth Depth, unicode bool) Theme {
 		t.FG, t.Sub, t.Muted, t.Faint, t.Track, t.Sel = pick(tFG), pick(tSub), pick(tMuted), pick(tFaint), pick(tTrack), pick(tSel)
 		t.Accent, t.Mem, t.MemCache, t.Rx, t.Tx = pick(tAccent), pick(tMem), pick(tMemCache), pick(tRx), pick(tTx)
 		t.Time, t.Danger, t.OK = pick(tTime), pick(tDanger), pick(tOK)
+		heat := heatStops
+		if mode == Light {
+			heat = append([]string{"#eef1f6"}, heatStops[1:]...)
+		}
+		t.cpuLUT, t.heatLUT = lut(cpuStops), lut(heat)
 	}
 	return t
 }
@@ -143,7 +168,7 @@ func (t Theme) CPU(v float64) color.Color {
 		}
 		return ansi.BrightMagenta
 	}
-	return Ramp(v, cpuStops...)
+	return lookup(t.cpuLUT, v)
 }
 
 // Heat colours one core in the heat strip, idle to busy.
@@ -164,11 +189,7 @@ func (t Theme) Heat(v float64) color.Color {
 		}
 		return ansi.BrightMagenta
 	}
-	stops := heatStops
-	if t.Mode == Light {
-		stops = append([]string{"#eef1f6"}, heatStops[1:]...)
-	}
-	return Ramp(v, stops...)
+	return lookup(t.heatLUT, v)
 }
 
 // Dim fades c toward the background: after the rewind cursor and behind overlays.

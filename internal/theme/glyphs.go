@@ -7,8 +7,10 @@ type Glyphs struct {
 
 	// Eighths[i] fills (i+1)/8 of a cell from the bottom; Eighths[7] is a full cell.
 	Eighths [8]string
-	HalfTop string // heat strip: fg = core i, bg = core i+1
-	Select  string // left edge of the selected row
+	Lefts   [7]string // meters: Lefts[i] fills (i+1)/8 of a cell from the left; empty in ASCII
+	Shades  [4]string // heat strip without colour, light to full
+	HalfTop string    // heat strip: fg = core i, bg = core i+1
+	Select  string    // left edge of the selected row
 
 	Started, Exited, Cursor, CursorLine string
 	LaneRule, Rule, RewindRule          string
@@ -23,6 +25,8 @@ func GlyphsFor(unicode bool) Glyphs {
 		return Glyphs{
 			Unicode: true,
 			Eighths: [8]string{"▁", "▂", "▃", "▄", "▅", "▆", "▇", "█"},
+			Lefts:   [7]string{"▏", "▎", "▍", "▌", "▋", "▊", "▉"},
+			Shades:  [4]string{"░", "▒", "▓", "█"},
 			HalfTop: "▀", Select: "▌",
 			Started: "▲", Exited: "▼", Cursor: "◆", CursorLine: "│",
 			LaneRule: "┄", Rule: "─", RewindRule: "━",
@@ -33,6 +37,7 @@ func GlyphsFor(unicode bool) Glyphs {
 	}
 	return Glyphs{
 		Eighths: [8]string{"_", "_", ".", "-", "=", "+", "*", "#"},
+		Shades:  [4]string{".", ":", "=", "#"},
 		HalfTop: "#", Select: ">",
 		Started: "^", Exited: "v", Cursor: "*", CursorLine: "|",
 		LaneRule: "-", Rule: "-", RewindRule: "=",

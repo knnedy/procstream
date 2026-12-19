@@ -70,8 +70,9 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 
 1. [x] theme: DESIGN.md tokens (dark, light, explicit 16-colour column), NO_COLOR/--color,
    background detection, 62% dim blend, gradients, ASCII fallback for non-UTF-8 locales.
-2. draw primitives (ported from the prototype): area chart, downward fill, heat strip,
+2. [x] draw primitives (ported from the prototype): area chart, downward fill, heat strip,
    stacked memory, meter, sparkline, unit formatting. Golden tests per primitive.
+   Cell canvas, not per-cell lipgloss: full 160x48 frame 0.81 ms (cached SGR, 64-step ramps).
 3. app skeleton: Bubble Tea v2 model on engine.Subscribe, size classes, "needs 80x24"
    screen, focus -> engine.SetIdle, quit.
 4. live flight deck: header, mode rule, lanes, events row, axis, footer with own usage.
@@ -91,7 +92,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: next is item 2 (draw primitives).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: next is item 3 (app skeleton).
 
 ## Constraints to remember
 

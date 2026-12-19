@@ -193,6 +193,12 @@ func TestGlyphsAreOneCellWide(t *testing.T) {
 				ss = []string{v}
 			case [8]string:
 				ss = v[:]
+			case [7]string:
+				if uni {
+					ss = v[:]
+				}
+			case [4]string:
+				ss = v[:]
 			}
 			for _, s := range ss {
 				if ansi.StringWidth(s) != 1 {
