@@ -9,7 +9,7 @@
   1. [x] remove web dashboard, HTTP server, Next.js (binary prints one text sample for now)
   2. [x] metric.Value (number or "unavailable, because")
   3. [x] Collector interface + fake
-  4. [ ] gopsutil system collector
+  4. [x] gopsutil system collector
   5. [ ] process collector (Linux /proc fast path, cached usernames)
   6. [ ] engine sampler (1s system, 2s processes, rates from elapsed time)
   7. [ ] history ring buffer (30 min) + start/exit events + gaps
@@ -59,7 +59,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 4 (gopsutil system collector).
+1. Continue Step 1 at item 5 (process collector).
 
 ## Constraints to remember
 
