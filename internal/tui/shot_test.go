@@ -51,6 +51,17 @@ func replay(t *testing.T, path string) (*engine.Engine, collector.Static) {
 
 // TestShot renders the deck from a recording into .ansi files for VHS. Opt in:
 // PROCSTREAM_SHOT=/path/rec.json PROCSTREAM_SHOT_OUT=/dir go test -run Shot ./internal/tui/
+// rewindToChrome puts the cursor 150 s back and selects the chrome renderer that later exits.
+func rewindToChrome(m *Model) {
+	m.rewindTo(m.eng.LatestSystem().At.Add(-150 * time.Second))
+	m.render()
+	for _, r := range m.tbl.rows {
+		if r.name == "chrome" {
+			m.tbl.sel, m.tbl.picked = r.id, true
+		}
+	}
+}
+
 func TestShot(t *testing.T) {
 	path := os.Getenv("PROCSTREAM_SHOT")
 	if path == "" {
@@ -89,6 +100,9 @@ func TestShot(t *testing.T) {
 			press(m, "j")
 		}, nil},
 		{"deck", 150, 37, nil, nil}, // a maximized laptop terminal
+		{"rewind", 160, 48, rewindToChrome, nil},
+		{"rewind", 80, 24, rewindToChrome, nil},
+		{"rewind", 120, 30, rewindToChrome, nil},
 		{"details", 80, 24, func(m *Model) {
 			for _, r := range m.tbl.rows {
 				if !r.group {

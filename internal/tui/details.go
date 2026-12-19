@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"math"
 	"slices"
+	"sort"
 	"strconv"
 	"time"
 
@@ -77,7 +78,7 @@ func (m *Model) memberSeries(r row, cells int, now time.Time, read func(engine.P
 // its CPU and memory over the last minutes, a few facts and the recent activity.
 func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 	th, g := m.th, m.th.Glyph
-	snap := m.eng.LatestProcs()
+	snap := m.mo.procs
 	now := snap.At
 	sel := indexOf(m.tbl.rows, m.tbl.sel)
 	var title []seg
@@ -91,7 +92,7 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 	} else {
 		title = []seg{{"Details", m.bold(th.FG)}}
 	}
-	draw.Panel{Border: th.Accent, Fill: th.Raised, Title: dsegs(title...)}.Draw(c, r, g)
+	draw.Panel{Border: m.pick(), Fill: th.Raised, Title: dsegs(title...)}.Draw(c, r, g)
 	ir := r.Inner()
 	x, w := ir.X+2, ir.W-4
 	if w < 20 || ir.H < 8 {
@@ -108,6 +109,12 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 	name := []seg{{cur.name, m.bold(th.FG)}}
 	if cur.exited {
 		name = append(name, seg{"  exited", m.st(th.Time)})
+	} else if m.gone(cur) {
+		gone := "  gone now"
+		if t, ok := m.exitedAt(cur.key); ok && !cur.group {
+			gone = "  exited " + clock(t)
+		}
+		name = append(name, seg{gone, m.bold(th.Time)})
 	}
 	m.line(c, x, y, w, name...)
 	cmd := cur.cmd
@@ -115,20 +122,38 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 		cmd = cur.members[0].Cmd
 	}
 	m.line(c, x, y+1, w, seg{cmd, m.st(th.Muted)})
-	y += 3
+	gap := 1
+	if ir.H < 14 { // a short panel drops its spacer rows before anything else
+		gap = 0
+	}
+	y += 2 + gap
+	if y+2 > bottom-1 {
+		return
+	}
 
 	// CPU and memory, each a value, a fact and a sparkline.
 	cpu := m.detailSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
 		return m.eng.ProcCPU(p.Key, now.Add(-procSpan), now)
 	})
 	cpuVal := "n/a"
+	if len(cur.members) > 0 && warming(cur.members[0].CPU) {
+		cpuVal = "…" // a first sample has nothing to compare with yet
+	}
 	if !math.IsNaN(cur.cpu) {
 		cpuVal = draw.CorePercent(metric.Of(cur.cpu))
 	}
 	cpuCol := th.CPU(min(1, nz(cur.cpu)/100))
-	m.metricLine(c, x, y, w, "CPU", seg{cpuVal, m.bold(cpuCol)}, seg{coresFact(cur.cpu), m.st(th.Muted)})
+	cpuFact := seg{coresFact(cur.cpu), m.st(th.Muted)}
+	if m.mo.rewind { // the numbers are the cursor's, so say when
+		cpuFact = seg{"at " + clock(now), m.st(th.Time)}
+	}
+	m.metricLine(c, x, y, w, "CPU", seg{cpuVal, m.bold(cpuCol)}, cpuFact)
 	m.detailSpark(c, x, y+1, w, cpu, func(v float64) float64 { return sparkLevel(v) }, cpuCol)
-	y += 3
+	y += 2 + gap
+	if y+2 > bottom-1 {
+		m.detailKeys(c, x, w, bottom-1)
+		return
+	}
 
 	mem := m.detailSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
 		return m.eng.ProcRSS(p.Key, now.Add(-procSpan), now)
@@ -140,13 +165,13 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 		if _, pk, ok := m.eng.Peak(cur.key); ok {
 			memFact.text = "peak " + draw.Bytes(float64(pk))
 		}
-	} else if t, ok := m.eng.LatestSystem().MemTotal.Get(); ok && t > 0 {
+	} else if t, ok := m.mo.sys.MemTotal.Get(); ok && t > 0 {
 		memFact.text = fmt.Sprintf("%.1f%% of memory", float64(cur.rss)/t*100)
 	}
 	top := math.Max(peak(mem), 1)
 	m.metricLine(c, x, y, w, "MEM", seg{draw.Bytes(float64(cur.rss)), m.bold(th.Mem)}, memFact)
 	m.detailSpark(c, x, y+1, w, mem, func(v float64) float64 { return 0.15 + 0.85*v/top }, th.Mem)
-	y += 4
+	y += 3 + gap
 
 	// Facts, then the activity feed anchored to the bottom with the keys under it.
 	facts := m.detailFacts(cur, snap, now)
@@ -154,6 +179,9 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 	keysY := bottom - 1
 	room := keysY - y - len(facts) - 2 // rows left for the activity header and events
 	nev := min(len(events), max(0, room-1), 6)
+	if m.mo.rewind { // the whole history, with the cursor's moment marked among it
+		events, nev = m.rewindActivity(min(max(0, room-1), 6))
+	}
 	if room < 2 {
 		facts = facts[:max(0, min(len(facts), keysY-y-1))]
 	}
@@ -177,9 +205,12 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 			m.drawEvent(c, x, ay+1+i, w, e)
 		}
 	}
-	kx := x
+	m.detailKeys(c, x, w, keysY)
+}
+
+func (m *Model) detailKeys(c *draw.Canvas, x, w, y int) {
 	for _, k := range [][2]string{{"j", "next"}, {"k", "previous"}, {"t", "tree"}} { // kill and renice come with item 7
-		kx = draw.Keycap(c, kx, keysY, x+w, k[0], k[1], th)
+		x = draw.Keycap(c, x, y, x+w, k[0], k[1], m.th)
 	}
 }
 
@@ -282,8 +313,29 @@ func (m *Model) activity(now time.Time) []engine.Event {
 	return out
 }
 
+// here marks the cursor's moment in the activity feed.
+const here engine.EventKind = -1
+
+// rewindActivity is the feed around the cursor: every notable event, newest first, with
+// "you are here" placed among them and kept in view.
+func (m *Model) rewindActivity(rows int) ([]engine.Event, int) {
+	all := m.activity(m.mo.live)
+	p := sort.Search(len(all), func(i int) bool { return !all[i].At.After(m.mo.at) })
+	all = slices.Insert(all, p, engine.Event{Kind: here, At: m.mo.at})
+	if rows <= 0 {
+		return nil, 0
+	}
+	start := max(0, min(p-rows/2, len(all)-rows))
+	out := all[start:min(len(all), start+rows)]
+	return out, len(out)
+}
+
 func (m *Model) drawEvent(c *draw.Canvas, x, y, w int, e engine.Event) {
 	th, g := m.th, m.th.Glyph
+	if e.Kind == here {
+		m.line(c, x, y, w, seg{clock(e.At) + " ", m.bold(th.Time)}, seg{g.Live + " you are here", m.bold(th.Time)})
+		return
+	}
 	mark, markCol, verb := g.Started, th.OK, " started"
 	if e.Kind != engine.Started {
 		mark, markCol, verb = g.Exited, th.Muted, " exited"

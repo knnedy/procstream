@@ -146,12 +146,19 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 ## Rewind
 
 - **Enter and step:** `[` goes back one sample; `]` forward; past `now` returns to live.
-  `{` `}` move one minute; `n` `N` jump to the next and previous spike; drag on the chart or the history bar scrubs.
-- **Freeze:** `p` enters rewind at the current moment, so rows stop moving while you read.
+  `{` `}` move one minute; `n` `N` jump to the next and previous spike; a click or drag on the chart
+  or the history bar scrubs (a click on the live 2-minute chart enters rewind at that moment).
+  The cursor stops at the oldest sample; `esc` returns to live (after closing an overlay).
+- **Freeze:** `p` enters rewind at the current moment, so rows stop moving while you read; the
+  badge says `frozen` until time moves on. `p` again returns to live.
 - **Marks:** `m` names the current moment; `'` jumps to a mark.
 - **Compare:** `c` shows what changed between the cursor and now: started, exited, biggest growers.
 - **What changes:** the big chart zooms out to the whole history with an amber cursor and dims after it;
-  tiles show the cursor's values with the time in their border; the table and details show that moment.
+  tiles show the cursor's values with the time in their border (wide only: compact tiles have no room,
+  the header badge says when); the table and details show that moment. Processes that have exited
+  since are muted with `gone now`; details say `exited 14:21:12`, CPU reads `at 14:03:12`, and the
+  activity feed marks `● you are here` among the events around the cursor. The what's wrong line
+  judges the cursor's moment on its own (no hysteresis), so `w` selects what was wrong then.
 - **Sampling** continues while rewinding; the cursor holds its timestamp.
 
 ## Overlays

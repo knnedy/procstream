@@ -158,6 +158,9 @@ func busiest(cores []metric.Value) metric.Value {
 		}
 	}
 	if !ok {
+		if len(cores) > 0 && warming(cores[0]) {
+			return cores[0] // still warming up, which is not the same as unavailable
+		}
 		return metric.Unavailable("no per-core data")
 	}
 	return metric.Of(best)
@@ -181,12 +184,12 @@ const (
 
 func (m *Model) drawDeck(c *draw.Canvas) {
 	l := newLayout(m.w, m.h)
-	sys := m.eng.LatestSystem()
-	now := sys.At
-	hist := m.eng.SystemHistory(now.Add(-historySpan), now)
+	m.mo = m.momentNow() // every panel reads this one instant: live, or the rewind cursor
+	m.strips = m.strips[:0]
+	sys, now, hist := m.mo.sys, m.mo.at, m.mo.all
 
 	m.drawHeader(c, l, sys)
-	m.refreshRows(m.eng.LatestProcs().Procs, time.Now()) // the diagnosis reads leak watch from the rows' view
+	m.refreshRows(m.mo.procs.Procs, time.Now()) // the diagnosis reads leak watch from the rows' view
 	m.drawDiagnosis(c, 1, sys, hist)
 	y := 2
 	if l.size == Wide {
@@ -206,7 +209,7 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 		m.drawDetails(c, draw.Rect{X: body.W, Y: y, W: dw, H: body.H})
 	}
 	m.drawTable(c, body, l)
-	m.drawHistoryBar(c, m.h-2, hist, now)
+	m.drawHistoryBar(c, m.h-2, hist, m.mo.live)
 	m.drawKeys(c, l)
 	if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
 		draw.Dim(c, draw.Rect{X: 0, Y: 0, W: m.w, H: m.h - 1}, m.th)
@@ -239,6 +242,19 @@ func (m *Model) drawHeader(c *draw.Canvas, l layout, s engine.SystemSample) {
 		clock = at.Format("15:04:05")
 	}
 	right := []seg{{g.Live + " ", m.st(th.OK)}, {"LIVE", m.bold(th.OK)}, {"   " + clock, m.st(th.Sub)}}
+	if m.mo.rewind { // the amber badge says which moment, and esc is the way back
+		ago := draw.Ago(m.mo.live.Sub(m.mo.at))
+		if m.mo.live.Sub(m.mo.at) < time.Second {
+			ago = "frozen"
+		}
+		right = []seg{{" " + m.rewindGlyph() + " " + at.Format("15:04:05") + " " + g.Dot + " " + ago + " ", draw.Style{FG: th.Time, Attr: draw.Bold | draw.Reverse}}}
+		kw := draw.KeycapWidth("esc", "live")
+		rw := width(right...)
+		draw.Keycap(c, m.w-1-kw, 0, m.w-1, "esc", "live", th)
+		m.line(c, m.w-1-kw-2-rw, 0, rw, right...)
+		m.line(c, 1, 0, m.w-kw-rw-6, left...)
+		return
+	}
 	rw := width(right...)
 	m.line(c, 1, 0, m.w-rw-4, left...)
 	m.line(c, m.w-1-rw, 0, rw, right...)
@@ -269,6 +285,21 @@ func (m *Model) metricColor(i int) color.Color {
 		return m.th.Disk
 	}
 	return m.th.Accent
+}
+
+func (m *Model) rewindGlyph() string {
+	if m.th.Glyph.Unicode {
+		return "◀"
+	}
+	return "<"
+}
+
+// tileTime is a tile's border note: the cursor's time while rewinding, nothing live.
+func (m *Model) tileTime() []seg {
+	if !m.mo.rewind || m.size() != Wide { // compact tiles have no room; the header says when
+		return nil
+	}
+	return []seg{{clock(m.mo.at), m.st(m.th.Time)}}
 }
 
 // tileRects splits the width into four tiles, the remainder going to the last.
@@ -324,7 +355,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 	in, out := m.ioGlyphs()
 
 	for i, r := range rects {
-		m.tilePanel(i, r, m.chart == i, nil).Draw(c, r, g)
+		m.tilePanel(i, r, m.chart == i, m.tileTime()).Draw(c, r, g)
 		ir := r.Inner()
 		x, sw := ir.X+2, ir.W-4
 		var val tileValue
@@ -528,7 +559,7 @@ func (m *Model) drawCompactTiles(c *draw.Canvas, y int, s engine.SystemSample, h
 	m.tileY0, m.tileY1 = y, y+tilesCompact
 	in, out := m.ioGlyphs()
 	for i, r := range rects {
-		m.tilePanel(i, r, false, nil).Draw(c, r, g)
+		m.tilePanel(i, r, false, m.tileTime()).Draw(c, r, g)
 		ir := r.Inner()
 		x, sw := ir.X+1, ir.W-2
 		span := time.Duration(sw*4) * step
@@ -591,7 +622,11 @@ func (m *Model) drawHero(c *draw.Canvas, r draw.Rect, s engine.SystemSample, his
 	}
 	cw := max(10, ir.X+ir.W-1-gaugeW-cx)
 	span := time.Duration(cw) * step
+	if m.mo.rewind { // the whole history, ending now, with the cursor somewhere in it
+		span, now = historySpan, m.mo.live
+	}
 	body := draw.Rect{X: cx, Y: ir.Y, W: cw, H: chartH}
+	m.strips = append(m.strips, timeStrip{x: cx, w: cw, y0: ir.Y, y1: ir.Y + chartH + 1, span: span, end: now})
 
 	col := m.metricColor(m.chart)
 	title := []seg{{chartNames[m.chart], m.bold(col)}, m.sep(), {m.windowLabel(span), m.st(th.Muted)}}
@@ -648,7 +683,14 @@ func (m *Model) drawHero(c *draw.Canvas, r draw.Rect, s engine.SystemSample, his
 		m.line(c, lx, ir.Y, 6, seg{lIn, m.st(cIn)})
 		m.line(c, lx, ir.Y+chartH-1, 6, seg{lOut, m.st(cOut)})
 	}
-	m.drawAxis(c, cx, cw, ir.Y+chartH)
+	m.drawAxis(c, cx, cw, ir.Y+chartH, span)
+	if m.mo.rewind {
+		x := cx + cw - 1 - int(now.Sub(m.mo.at)*time.Duration(cw)/span)
+		m.drawCursor(c, body, x, r.Y)
+		label := clock(m.mo.at)
+		lx := max(cx, min(cx+cw-len(label)-5, x-len(label)/2)) // never over "now"
+		c.Text(lx-1, ir.Y+chartH, len(label)+2, " "+label+" ", m.bold(th.Time), "")
+	}
 	if gaugeW > 0 {
 		m.drawCoreBars(c, r, bars, ir.X+ir.W-gaugeW+1, ir.Y, chartH)
 	}
@@ -669,6 +711,7 @@ func (m *Model) gridlines(c *draw.Canvas, lx int, body draw.Rect, labels [3]stri
 type coreBar struct {
 	label string
 	v     float64
+	warm  bool // no value yet because the first sample has nothing to compare with
 }
 
 // maxCoreBars keeps the gauges narrow; more cores share a bar.
@@ -684,12 +727,13 @@ func (m *Model) coreBars(s engine.SystemSample) []coreBar {
 	var out []coreBar
 	for lo := 0; lo < n; lo += per {
 		hi := min(n, lo+per)
-		b := busiest(s.Cores[lo:hi]).Or(math.NaN())
+		bv := busiest(s.Cores[lo:hi])
+		b := bv.Or(math.NaN())
 		label := fmt.Sprintf("c%d", lo)
 		if hi-lo > 1 {
 			label = fmt.Sprintf("%d-%d", lo, hi-1)
 		}
-		out = append(out, coreBar{label, b})
+		out = append(out, coreBar{label, b, warming(bv)})
 	}
 	return out
 }
@@ -716,6 +760,9 @@ func (m *Model) drawCoreBars(c *draw.Canvas, r draw.Rect, bars []coreBar, x0, y0
 		col := th.CPU(b.v)
 		draw.VBar(c, draw.Rect{X: bx, Y: y0, W: 3, H: h}, b.v, g, col, th.Faint)
 		val := "n/a"
+		if b.warm {
+			val = "  …"
+		}
 		if !math.IsNaN(b.v) {
 			val = fmt.Sprintf("%3.0f", b.v*100)
 		}
@@ -725,19 +772,19 @@ func (m *Model) drawCoreBars(c *draw.Canvas, r draw.Rect, bars []coreBar, x0, y0
 }
 
 // drawAxis puts relative-time ticks under a chart, spaced so labels never collide.
-func (m *Model) drawAxis(c *draw.Canvas, x0, tw, y int) {
-	span := time.Duration(tw) * step
-	every := time.Minute
+func (m *Model) drawAxis(c *draw.Canvas, x0, tw, y int, span time.Duration) {
+	per := span / time.Duration(max(1, tw)) // time one column covers
+	every := 10 * time.Minute
 	for _, d := range []time.Duration{15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute} {
-		if int(d/step) >= 12 && span/d <= 5 {
+		if int(d/per) >= 12 && span/d <= 5 {
 			every = d
 			break
 		}
 	}
 	nowX := x0 + tw - 3
 	c.Text(nowX, y, 3, "now", m.st(m.th.Muted), "")
-	for d := every; d < span; d += every {
-		x := x0 + tw - 1 - int(d/step)
+	for d := every; d <= span; d += every {
+		x := max(x0+len(shortDur(d))/2+1, x0+tw-1-int(d/per)) // the oldest label sits at the left edge
 		label := "-" + shortDur(d)
 		if m.th.Glyph.Unicode {
 			label = "−" + shortDur(d)
@@ -766,14 +813,21 @@ func shortDur(d time.Duration) string {
 // mark the time before ProcStream started, so an empty stretch never reads as idle.
 func (m *Model) drawHistoryBar(c *draw.Canvas, y int, hist []engine.SystemSample, now time.Time) {
 	th, g := m.th, m.th.Glyph
-	label := draw.Style{FG: th.Muted, BG: th.Track, Attr: draw.Bold}
-	x := m.line(c, 1, y, 10, seg{" HISTORY ", label}) + 1
+	label := seg{" HISTORY ", draw.Style{FG: th.Muted, BG: th.Track, Attr: draw.Bold}}
+	mode := []seg{{g.Live + " ", m.st(th.OK)}, {"LIVE", m.bold(th.OK)}}
+	if m.mo.rewind {
+		label = seg{" " + m.rewindGlyph() + " REWIND ", draw.Style{FG: th.Time, Attr: draw.Bold | draw.Reverse}}
+		mode = []seg{{strings.TrimSuffix(draw.Ago(now.Sub(m.mo.at)), " ago") + " ago", m.bold(th.Time)}}
+		if now.Sub(m.mo.at) < time.Second {
+			mode[0].text = "frozen"
+		}
+	}
+	x := m.line(c, 1, y, 10, label) + 1
 	l, r := "▕", "▏"
 	if !g.Unicode {
 		l, r = "|", "|"
 	}
-	mode := []seg{{g.Live + " ", m.st(th.OK)}, {"LIVE", m.bold(th.OK)}}
-	sw := m.w - x - 2 - width(mode...) - 3
+	sw := m.w - x - 2 - max(width(mode...), 7) - 3
 	if sw < 10 {
 		return
 	}
@@ -787,6 +841,14 @@ func (m *Model) drawHistoryBar(c *draw.Canvas, y int, hist []engine.SystemSample
 		}
 	}
 	draw.Spark(c, x+1, y, sw, vals, g, th.CPU)
+	m.strips = append(m.strips, timeStrip{x: x + 1, w: sw, y0: y, y1: y + 1, span: historySpan, end: now})
+	if m.mo.rewind {
+		cx := x + sw - int(now.Sub(m.mo.at)*time.Duration(sw)/historySpan)
+		if cx+1 < x+1+sw {
+			draw.Dim(c, draw.Rect{X: cx + 1, Y: y, W: x + sw - cx, H: 1}, th)
+		}
+		c.Set(cx, y, g.Eighths[7], m.st(th.Time))
+	}
 	c.Set(x+1+sw, y, r, m.st(th.Faint))
 	m.line(c, x+sw+3, y, width(mode...), mode...)
 }
@@ -806,9 +868,19 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	}
 	var right []seg
 	if l.size == Wide {
-		pairs = [][2]string{{"1-4", "chart"}, {"/", "filter"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}
+		pairs = [][2]string{{"1-4", "chart"}, {"[", "rewind"}, {"p", "freeze"}, {"/", "filter"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}
 		if u := m.eng.Self(); u.RSS.OK() { // nothing until the first scan finds us
 			right = []seg{{"procstream " + or(u.CPU, draw.CorePercent) + " " + th.Glyph.Dot + " " + or(u.RSS, draw.Size), m.st(th.Muted)}}
+		}
+	}
+	if m.mo.rewind && !(m.detailsOpen && l.size != Wide) {
+		pairs = [][2]string{{"[ ]", "1 s"}, {"{ }", "1 min"}}
+		if !m.opts.NoMouse {
+			pairs = append(pairs, [2]string{"drag", "scrub"})
+		}
+		pairs = append(pairs, [2]string{"esc", "back to live"})
+		if l.size != Wide {
+			pairs = append(pairs, [2]string{enter, "details"})
 		}
 	}
 	// Quit is pinned to the right, so it is the one key that never falls off a narrow screen.

@@ -69,6 +69,11 @@ type Model struct {
 	detailsOpen    bool        // 80x24: the details panel as an overlay (enter opens, esc closes)
 	chart          int         // the big chart: chartCPU, chartMem, chartNet or chartDisk
 	tileY0, tileY1 int         // rows the tiles were drawn on, for the mouse
+
+	rw       rewindState // the cursor into history; off is live
+	mo       moment      // what the current frame shows, resolved once per frame
+	strips   []timeStrip // where a click or drag picks a moment
+	dragging bool        // the left button went down on a time strip
 }
 
 // New builds the model; th is the starting theme until the terminal reports its background.
@@ -136,7 +141,17 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case tea.MouseWheelDown:
 			m.moveSel(3)
 		}
+	case tea.MouseMotionMsg:
+		if msg.Button == tea.MouseLeft && m.dragging && m.scrub(msg.X, msg.Y) {
+			return m, nil
+		}
+	case tea.MouseReleaseMsg:
+		m.dragging = false
 	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseLeft && m.scrub(msg.X, msg.Y) {
+			m.dragging = true // keep scrubbing while the button is held
+			return m, nil
+		}
 		if msg.Button == tea.MouseLeft && msg.Y == m.diag.y && msg.Y > 0 {
 			m.selectCulprit() // a click on the what's wrong line, like w
 			return m, nil
@@ -180,6 +195,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 				t.v.filter, t.viewMoved = t.v.filter+k.Text, true
 			}
 		}
+		return nil
+	}
+	if m.rewindKey(k.String()) {
 		return nil
 	}
 	half := max(1, t.bodyH/2)
@@ -240,6 +258,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	case "esc":
 		if m.detailsOpen {
 			m.detailsOpen = false
+		} else if m.rw.on {
+			m.goLive()
 		} else if t.v.filter != "" {
 			t.v.filter, t.viewMoved = "", true
 		}

@@ -67,6 +67,10 @@ func (m *Model) columns(l layout, width int) []column {
 			s[1].st = m.bold(th.FG)
 			s = append(s, seg{"  " + strconv.Itoa(r.count), m.st(th.Muted)})
 		}
+		if m.gone(r) { // rewinding: this has exited since the cursor's moment
+			s[1].st = m.st(th.Muted)
+			s = append(s, seg{" gone now", m.st(th.Time)})
+		}
 		return s
 	}}
 	usr := column{"USER", 8, false, func(r row) []seg {
@@ -177,7 +181,11 @@ func (m *Model) refreshRows(procs []engine.ProcSample, now time.Time) []row {
 	t := &m.tbl
 	t.v.glyph = m.th.Glyph
 	if len(procs) > 0 {
-		t.v.growth = m.eng.Growth(m.eng.LatestProcs().At)
+		at := m.mo.procs.At
+		if at.IsZero() {
+			at = m.eng.LatestProcs().At
+		}
+		t.v.growth = m.eng.Growth(at)
 	}
 	rows := buildRows(procs, t.v)
 	idx := indexOf(rows, t.sel)
@@ -266,7 +274,7 @@ func (m *Model) moveSel(d int) {
 // column header and the rows that fit.
 func (m *Model) drawTable(c *draw.Canvas, r draw.Rect, l layout) {
 	th, t := m.th, &m.tbl
-	snap := m.eng.LatestProcs()
+	snap := m.mo.procs
 	rows := t.rows // built by drawDeck first, so the details panel sees the same rows
 	if r.H < 3 {
 		return
@@ -338,6 +346,9 @@ func (m *Model) tableTitle(l layout, shown, total int) ([]seg, []seg) {
 		mode = "every process"
 	}
 	segs := []seg{{"Processes", m.bold(th.FG)}, m.sep(), {count, m.st(th.Muted)}, m.sep(), {mode, m.st(th.Muted)}}
+	if m.mo.rewind { // "Processes at 14:03:12 · 298"
+		segs = append([]seg{{"Processes", m.bold(th.FG)}, {" at " + clock(m.mo.at), m.st(th.Time)}}, segs[1:]...)
+	}
 	if t.filtering || t.v.filter != "" {
 		cursor := ""
 		if t.filtering {
@@ -390,7 +401,7 @@ func (m *Model) drawRow(c *draw.Canvas, cols []column, x0, y, w int, r row, spar
 		s.BG = th.Sel
 		return s
 	})
-	c.Set(x0, y, th.Glyph.Select, draw.Style{FG: th.Accent, BG: c.At(x0, y).BG})
+	c.Set(x0, y, th.Glyph.Select, draw.Style{FG: m.pick(), BG: c.At(x0, y).BG})
 }
 
 // sparkLevel maps CPU% to a bar height on a square-root scale: absolute and ordered,

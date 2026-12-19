@@ -108,7 +108,7 @@ func top(fs map[collector.Key]*family, by func(*family) float64) *family {
 func recent(hist []engine.SystemSample, now time.Time, f func(engine.SystemSample) (float64, bool)) (float64, bool) {
 	sum, n := 0.0, 0
 	for _, s := range hist {
-		if now.Sub(s.At) <= diagWindow {
+		if d := now.Sub(s.At); d >= 0 && d <= diagWindow { // never after the moment shown
 			if v, ok := f(s); ok {
 				sum += v
 				n++
@@ -222,7 +222,15 @@ func (m *Model) familyName(f *family) []seg {
 func (m *Model) drawDiagnosis(c *draw.Canvas, y int, s engine.SystemSample, hist []engine.SystemSample) {
 	th := m.th
 	m.diag.y = y
-	tag, text := m.diagnose(s, hist, m.eng.LatestProcs().Procs)
+	var keep diagState
+	if m.mo.rewind { // the cursor's moment has no past frames: judge it fresh, keep live state
+		keep, m.diag = m.diag, diagState{y: y}
+	}
+	tag, text := m.diagnose(s, hist, m.mo.procs.Procs)
+	if m.mo.rewind {
+		keep.culprit = m.diag.culprit // w selects what the cursor's moment blames
+		m.diag = keep
+	}
 	x := 1
 	if tag != "" {
 		up := "▲"
