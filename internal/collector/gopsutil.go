@@ -29,6 +29,7 @@ type Gopsutil struct {
 	partsAt   time.Time
 	freqPaths []string
 	freqOnce  sync.Once
+	users     userCache
 }
 
 // NewGopsutil returns a collector for the current OS.
@@ -252,3 +253,5 @@ func countedInterface(name string) bool {
 	}
 	return true
 }
+
+var _ Collector = (*Gopsutil)(nil)

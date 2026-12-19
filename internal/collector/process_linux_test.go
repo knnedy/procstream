@@ -1,0 +1,97 @@
+//go:build linux
+
+package collector
+
+import (
+	"context"
+	"math"
+	"os"
+	"testing"
+
+	"github.com/shirou/gopsutil/v4/process"
+)
+
+func TestParseStatHandlesParensAndSpacesInName(t *testing.T) {
+	line := "1234 (my (weird) proc) S 1 1234 1234 0 -1 4194560 100 0 0 0 250 50 0 0 20 0 7 0 98765 1000000 300 18446744073709551615 0 0 0 0 0 0 0 0 0 0 0 0 17 2 0 0 0 0 0"
+	s, err := parseStat([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.comm != "my (weird) proc" || s.ppid != 1 || s.utime != 250 || s.stime != 50 || s.threads != 7 || s.startTicks != 98765 || s.rssPages != 300 {
+		t.Fatalf("parsed %+v", s)
+	}
+}
+
+// TestProcessesMatchGopsutil checks the /proc fast path against gopsutil for real processes.
+func TestProcessesMatchGopsutil(t *testing.T) {
+	ctx := context.Background()
+	procs, err := NewGopsutil().Processes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(procs) < 5 {
+		t.Fatalf("only %d processes", len(procs))
+	}
+	self := int32(os.Getpid())
+	checked := 0
+	for _, p := range procs {
+		if p.PID != self && p.PID != 1 && checked > 20 {
+			continue
+		}
+		gp, err := process.NewProcess(p.PID)
+		if err != nil {
+			continue
+		}
+		ct, err := gp.CreateTime()
+		if err != nil {
+			continue
+		}
+		if math.Abs(float64(ct-p.Start)) > 1500 {
+			t.Errorf("pid %d start %d, gopsutil %d", p.PID, p.Start, ct)
+		}
+		if mi, err := gp.MemoryInfo(); err == nil && p.PID == self && mi.RSS == 0 {
+			t.Errorf("self rss 0")
+		}
+		if pp, err := gp.Ppid(); err == nil && pp != p.PPID {
+			t.Errorf("pid %d ppid %d, gopsutil %d", p.PID, p.PPID, pp)
+		}
+		if n, err := gp.Name(); err == nil && p.PID == self && n != p.Name {
+			t.Errorf("self name %q, gopsutil %q", p.Name, n)
+		}
+		checked++
+	}
+	var me *Proc
+	for i := range procs {
+		if procs[i].PID == self {
+			me = &procs[i]
+		}
+	}
+	if me == nil || me.User == "" || me.UID < 0 || me.Threads < 1 || me.RSS == 0 {
+		t.Fatalf("self = %+v", me)
+	}
+	if cl, err := NewGopsutil().Cmdline(ctx, self); err != nil || cl == "" {
+		t.Fatalf("cmdline %q %v", cl, err)
+	}
+}
+
+func BenchmarkProcesses(b *testing.B) {
+	g := NewGopsutil()
+	ctx := context.Background()
+	g.Processes(ctx) // warm caches, as every tick after the first is
+	b.ResetTimer()
+	for b.Loop() {
+		if _, err := g.Processes(ctx); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
+
+func BenchmarkSystem(b *testing.B) {
+	g := NewGopsutil()
+	ctx := context.Background()
+	for b.Loop() {
+		if _, err := g.System(ctx); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
