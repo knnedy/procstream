@@ -85,6 +85,8 @@ type Model struct {
 	kill      *killState             // the open kill confirmation
 	terminate func(context.Context, []collector.Key, time.Duration) []procctl.Result
 	action    *actionState // the open signal or renice overlay
+	copy      *copyState   // the open copy overlay
+	clip      func(string) (string, error)
 	acts      procActions
 }
 
@@ -94,7 +96,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(),
+		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip,
 	}
 }
 
@@ -123,6 +125,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case updateMsg:
 		m.dirty = true
 		return m, m.waitUpdate()
+	case copyDoneMsg:
+		m.say(copyReport(msg))
 	case actionDoneMsg:
 		if msg.bad {
 			m.sayBad(msg.text)
@@ -227,6 +231,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if m.action != nil {
 		return m.actionKey(k)
 	}
+	if m.copy != nil {
+		return m.copyKey(k)
+	}
 	if m.pending != "" {
 		m.markKey(k.String())
 		return nil
@@ -249,6 +256,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		m.selectCulprit()
 	case "f":
 		m.toggleFollow()
+	case "y":
+		m.openCopy()
 	case "x":
 		m.openKill()
 	case "K":

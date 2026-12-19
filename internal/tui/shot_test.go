@@ -143,6 +143,7 @@ func TestShot(t *testing.T) {
 			press(m, "enter")
 		}, nil},
 		{"follow", 160, 48, func(m *Model) { pick(m, "pipewire"); press(m, "f") }, nil},
+		{"copy", 160, 48, func(m *Model) { pick(m, "cargo"); press(m, "y", "j", "j") }, nil},
 		{"spike", 160, 48, func(m *Model) { press(m, "N", "m", "a", "N") }, nil},
 		{"compare", 160, 48, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},
 		{"compare", 80, 24, func(m *Model) { rewindToChrome(m); press(m, "c") }, nil},

@@ -215,6 +215,8 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 		m.drawKill(c)
 	} else if m.action != nil {
 		m.drawAction(c)
+	} else if m.copy != nil {
+		m.drawCopy(c)
 	} else if m.comparing {
 		m.drawCompare(c)
 	} else if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
@@ -892,7 +894,7 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		}
 	}
 	switch {
-	case m.kill != nil || m.action != nil:
+	case m.kill != nil || m.action != nil || m.copy != nil:
 		pairs = nil // the overlay shows its own keys
 	case m.comparing:
 		pairs = [][2]string{{"esc", "close"}}

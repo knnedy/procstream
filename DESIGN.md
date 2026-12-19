@@ -217,6 +217,12 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   - An empty filter shows `try cpu>50 mem>1G user:root !name:code` in `muted`. A term that does not
     parse is named in bold `danger`: `not understood: cpu>x` (not while it is still being typed).
 - **Command palette (`:`):** fuzzy list of every action with its key; also `port 3000` and `kill name`.
+- **Copy (`y`):** frame in `accent`, `Copy · cargo`, each choice with its key and the exact text:
+  `p` PID (every PID of a group), `c` command, `s` summary (`cargo, 3.6 cores, 1.9 GiB at 14:27:32`,
+  the cursor's moment in rewind). `j` `k` and `enter`, or the letter, copy. The text goes to the
+  terminal (OSC 52, works over SSH) and, on a local session, to wl-copy, xclip, xsel, pbcopy or clip,
+  since some terminals ignore OSC 52. The note is honest: `copied PID 41790`, or `… through the
+  terminal; if it does not paste, install wl-clipboard` when no tool took it.
 - **Help (`?`):** every key, grouped by screen.
 
 ## Motion
