@@ -139,3 +139,20 @@ func TestEngineRecordsEventsWhileSampling(t *testing.T) {
 		t.Fatalf("events = %+v", evs)
 	}
 }
+
+func TestPeakRemembersTheHighestValues(t *testing.T) {
+	e := New(&collector.Fake{}, Config{})
+	k := collector.Key{PID: 9, Start: 1}
+	big := p(9, 1, "go", 80)
+	big.RSS = 300 << 20
+	e.hist.addSnapshot(snapAt(0, p(9, 1, "go", 5)))
+	e.hist.addSnapshot(snapAt(2, big))
+	e.hist.addSnapshot(snapAt(4, p(9, 1, "go", 1)))
+	cpu, rss, ok := e.Peak(k)
+	if !ok || cpu != 80 || rss != 300<<20 {
+		t.Fatalf("Peak = %v %v %v", cpu, rss, ok)
+	}
+	if _, _, ok := e.Peak(collector.Key{PID: 1}); ok {
+		t.Fatal("unknown process has no peak")
+	}
+}

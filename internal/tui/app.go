@@ -180,14 +180,6 @@ func (m *Model) drawTooSmall(c *draw.Canvas) {
 	}
 }
 
-// drawDeck is the flight deck; for now a header that proves data flows (item 4 fills it in).
-func (m *Model) drawDeck(c *draw.Canvas) {
-	s := m.eng.LatestSystem()
-	host := m.static.Hostname
-	c.Text(1, 0, 12, "procstream", draw.Style{FG: m.th.Accent, Attr: draw.Bold}, "")
-	c.Text(13, 0, m.w-14, strings.TrimSpace(host+"  cpu "+draw.Percent(s.CPU)+"  mem "+draw.Size(s.MemUsed)), draw.Style{FG: m.th.Sub}, m.th.Glyph.Ellipsis)
-}
-
 // Run starts sampling and the UI, and returns when the user quits or ctx ends.
 func Run(ctx context.Context, eng *engine.Engine, static collector.Static, opts Options) error {
 	mode := theme.Dark

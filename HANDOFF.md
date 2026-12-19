@@ -75,8 +75,11 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    Cell canvas, not per-cell lipgloss: full 160x48 frame 0.81 ms (cached SGR, 64-step ramps).
 3. [x] app skeleton: Bubble Tea v2 model on engine.Subscribe, size classes, "needs 80x24"
    screen, focus -> engine.SetIdle, quit. Piped output prints the text summary instead.
-4. live flight deck: header, mode rule, lanes, events row, axis, footer with own usage.
+4. [x] live flight deck: header, mode rule, lanes, events row, axis, footer with own usage.
    REVIEW: VHS screenshots (80x24, 160x48) next to btop, before going on.
+   Screenshots come from a replayed recording (opt-in TestRecord / TestShot), never live
+   waits: the laptop has 12 GB shared with browsers. Recordings hold real cmdlines: keep
+   them in the scratchpad, never in the repo or README.
 5. process table: grouping (a), tree (t), sort (s/S), selection by pid+start, CPU and
    user colours, history column, filter (/), exited rows. REVIEW: screenshots.
 6. rewind: [ ] { } shift+[ ], cursor and dimming, gutter/table/title at the cursor
@@ -92,7 +95,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: next is item 4 (live flight deck, then REVIEW with the user).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: item 4 done, waiting for the user's screenshot review before item 5.
 
 ## Constraints to remember
 

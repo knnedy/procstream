@@ -4,6 +4,7 @@ import (
 	"image/color"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -81,5 +82,13 @@ func TestViewIsCachedUntilSomethingChanges(t *testing.T) {
 	m.canvas.Reset(1, 1) // if View re-rendered, the frame would now be tiny
 	if m.dirty || len(strings.Split(m.View().Content, "\n")) != 24 {
 		t.Fatal("View re-rendered with nothing changed")
+	}
+}
+
+func TestAxisLabelsAreExact(t *testing.T) {
+	for d, want := range map[time.Duration]string{30 * time.Second: "30s", time.Minute: "1m", 90 * time.Second: "1m30s", 5 * time.Minute: "5m"} {
+		if got := shortDur(d); got != want {
+			t.Errorf("shortDur(%v) = %q, want %q", d, got, want)
+		}
 	}
 }

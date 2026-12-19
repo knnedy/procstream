@@ -1,7 +1,10 @@
 // Package metric holds measurements that may be unavailable, so no layer ever fakes a zero.
 package metric
 
-import "strconv"
+import (
+	"encoding/json"
+	"strconv"
+)
 
 // Value is a number, or the reason it is unavailable on this OS or at this moment.
 // The zero Value is unavailable with no reason; use Of or Unavailable to be explicit.
@@ -58,4 +61,30 @@ func (v Value) Sub(o Value) Value {
 		return o
 	}
 	return Of(v.v - o.v)
+}
+
+type wire struct {
+	V  *float64 `json:"v,omitempty"`
+	NA string   `json:"na,omitempty"`
+}
+
+// MarshalJSON writes {"v":1.5} or {"na":"reason"}, so recordings keep unavailability.
+func (v Value) MarshalJSON() ([]byte, error) {
+	if v.ok {
+		return json.Marshal(wire{V: &v.v})
+	}
+	return json.Marshal(wire{NA: v.Reason()})
+}
+
+func (v *Value) UnmarshalJSON(b []byte) error {
+	var w wire
+	if err := json.Unmarshal(b, &w); err != nil {
+		return err
+	}
+	if w.V != nil {
+		*v = Of(*w.V)
+	} else {
+		*v = Unavailable(w.NA)
+	}
+	return nil
 }

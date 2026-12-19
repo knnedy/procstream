@@ -12,9 +12,17 @@ import (
 
 // Config sets sampling intervals; zero values take the defaults.
 type Config struct {
-	SystemEvery time.Duration // default 1s
-	ProcsEvery  time.Duration // default 2s
-	History     time.Duration // default 30m
+	SystemEvery time.Duration    // default 1s
+	ProcsEvery  time.Duration    // default 2s
+	History     time.Duration    // default 30m
+	Now         func() time.Time // clock for process scans; default time.Now (replays set it)
+}
+
+func (c Config) clock() func() time.Time {
+	if c.Now != nil {
+		return c.Now
+	}
+	return time.Now
 }
 
 func (c Config) withDefaults() Config {
@@ -94,7 +102,7 @@ type procPrev struct {
 
 // New returns an engine over c.
 func New(c collector.Collector, cfg Config) *Engine {
-	return &Engine{c: c, cfg: cfg.withDefaults(), prevProcs: map[collector.Key]procPrev{}, cmds: map[collector.Key]string{}, now: time.Now, hist: newHistory(cfg.withDefaults())}
+	return &Engine{c: c, cfg: cfg.withDefaults(), prevProcs: map[collector.Key]procPrev{}, cmds: map[collector.Key]string{}, now: cfg.clock(), hist: newHistory(cfg.withDefaults())}
 }
 
 // gapAfter says how late a sample may be before rates across it are meaningless.
@@ -289,4 +297,16 @@ func (e *Engine) Events(from, to time.Time) []Event {
 		}
 	}
 	return out
+}
+
+// Peak returns the highest CPU% and memory seen for a process, while history remembers it.
+func (e *Engine) Peak(k collector.Key) (cpu float64, rss uint64, ok bool) {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	id, ok := e.hist.ids[k]
+	if !ok {
+		return 0, 0, false
+	}
+	in := e.hist.info[id]
+	return float64(in.peakCPU), in.peakRSS, true
 }

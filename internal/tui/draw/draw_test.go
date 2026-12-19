@@ -143,7 +143,7 @@ func TestDim(t *testing.T) {
 func TestFormat(t *testing.T) {
 	cases := map[string]string{
 		Bytes(512): "512 B", Bytes(1536): "1.5 KiB", Bytes(12 << 20): "12 MiB",
-		Bytes(9.96 * (1 << 30)): "10 GiB", Bytes(math.NaN()): "n/a",
+		Bytes(9.96 * (1 << 30)): "10 GiB", Bytes(1000 * 1024): "1.0 MiB", Bytes(math.NaN()): "n/a",
 		Rate(metric.Of(2048)): "2.0 KiB/s", Rate(metric.Unavailable("x")): "n/a",
 		Percent(metric.Of(0.042)): "4.2%", Percent(metric.Of(0.42)): "42%",
 		CorePercent(metric.Of(250)): "250%",

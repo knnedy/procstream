@@ -1,6 +1,9 @@
 package metric
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+)
 
 func TestZeroValueIsUnavailable(t *testing.T) {
 	var v Value
@@ -34,5 +37,21 @@ func TestSubPropagatesUnavailable(t *testing.T) {
 	}
 	if Of(5).Sub(Unavailable("x")).OK() || Unavailable("x").Sub(Of(1)).OK() {
 		t.Fatal("subtracting an unavailable value must stay unavailable")
+	}
+}
+
+func TestJSONKeepsUnavailable(t *testing.T) {
+	for _, in := range []Value{Of(0), Of(1.5), Unavailable("needs root")} {
+		b, err := json.Marshal(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out Value
+		if err := json.Unmarshal(b, &out); err != nil {
+			t.Fatal(err)
+		}
+		if out != in {
+			t.Fatalf("%s round-tripped to %v", b, out)
+		}
 	}
 }

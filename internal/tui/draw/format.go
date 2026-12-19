@@ -15,7 +15,7 @@ func Bytes(v float64) string {
 	}
 	units := []string{"B", "KiB", "MiB", "GiB", "TiB", "PiB"}
 	i := 0
-	for v >= 1024 && i < len(units)-1 {
+	for v >= 1000 && i < len(units)-1 { // at most three digits: "1.0 MiB", never "1023 KiB"
 		v /= 1024
 		i++
 	}
