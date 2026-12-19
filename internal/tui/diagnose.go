@@ -21,6 +21,7 @@ const (
 	swapOn, swapOff  = 0.50, 0.40
 	diskOn, diskOff  = 50 << 20, 30 << 20 // bytes per second, read plus write
 	hotOn, hotOff    = 90.0, 85.0         // CPU °C: where most chips start to slow themselves
+	batOn, batOff    = 10.0, 12.0         // battery percent left while draining
 	memUrgent        = 0.95               // memory this full outranks CPU
 	diagMinFamilyCPU = 10.0               // a family below this is not worth naming
 )
@@ -32,6 +33,7 @@ const (
 	diagMem
 	diagDisk
 	diagHot
+	diagBat
 	numDiag
 )
 
@@ -152,6 +154,13 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 	swap, swapOK := share(s.SwapUsed, s.SwapTotal).Get()
 	temp, tempOK := recent(hist, now, win, func(h engine.SystemSample) (float64, bool) { return h.Temp.Get() })
 	d.hysteresis(diagHot, temp, tempOK, hotOn, hotOff, now)
+	bat := s.Battery
+	draining := bat != nil && bat.State == collector.Discharging
+	if draining {
+		d.hysteresis(diagBat, -bat.Percent, true, -batOn, -batOff, now) // low is bad: compare negated
+	} else {
+		d.on[diagBat] = false
+	}
 	hot := seg{}
 	if d.on[diagHot] {
 		hot = seg{" " + th.Glyph.Dot + " " + m.degrees(temp), m.bold(m.tempColor(temp))}
@@ -169,9 +178,9 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 	d.culprit = collector.Key{}
 	dot := " " + th.Glyph.Dot + " "
 	muted := m.st(th.Muted)
-	order := []diagKind{diagCPU, diagMem, diagDisk, diagHot}
+	order := []diagKind{diagCPU, diagMem, diagDisk, diagHot, diagBat}
 	if memOK && mem >= memUrgent {
-		order = []diagKind{diagMem, diagCPU, diagDisk, diagHot}
+		order = []diagKind{diagMem, diagCPU, diagDisk, diagHot, diagBat}
 	}
 	for _, k := range order {
 		if !d.on[k] {
@@ -218,6 +227,12 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 		case diagHot:
 			return "HOT", []seg{{"the CPU is at ", m.st(th.Sub)}, {m.degrees(temp), m.bold(m.tempColor(temp))},
 				{" while mostly idle; check the fan and vents", m.st(th.Sub)}}
+		case diagBat:
+			out := []seg{{"the battery is at ", m.st(th.Sub)}, {fmt.Sprintf("%.0f%%", bat.Percent), m.bold(th.Danger)}}
+			if left, ok := bat.Left.Get(); ok {
+				out = append(out, seg{"; about " + span(time.Duration(left)*time.Second) + " left", m.st(th.Sub)})
+			}
+			return "BAT", append(out, seg{dot + "plug in soon", muted})
 		}
 	}
 	quiet := []seg{{"all quiet", muted}}

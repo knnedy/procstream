@@ -256,6 +256,9 @@ func (m *Model) drawHeader(c *draw.Canvas, l layout, s engine.SystemSample) {
 		clock = at.Format("15:04:05")
 	}
 	right := []seg{{g.Live + " ", m.st(th.OK)}, {"LIVE", m.bold(th.OK)}, {"   " + clock, m.st(th.Sub)}}
+	if bat := m.batterySegs(s.Battery, l.size == Wide); len(bat) > 0 && m.w-width(right...)-width(bat...)-3 >= width(left...)+2 {
+		right = append(append(bat, seg{"   ", draw.Style{}}), right...)
+	}
 	if m.mo.rewind { // the amber badge says which moment, and esc is the way back
 		ago := draw.Ago(m.mo.live.Sub(m.mo.at))
 		if m.mo.live.Sub(m.mo.at) < time.Second {

@@ -46,6 +46,7 @@ type System struct {
 	Cores   []CPUTimes // per logical CPU; empty if unavailable
 	FreqMHz metric.Value
 	CPUTemp metric.Value // °C, the CPU package (or hottest CPU sensor)
+	Battery *Battery     // nil when the machine has none
 
 	MemTotal     metric.Value // bytes
 	MemUsed      metric.Value

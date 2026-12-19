@@ -41,12 +41,13 @@ func (c Config) withDefaults() Config {
 
 // SystemSample is machine-wide state at one moment, with rates over the previous interval.
 type SystemSample struct {
-	At    time.Time
-	Gap   bool         // the previous sample is too far back (suspend, clock jump); rates are unavailable
-	CPU   metric.Value // busy share of all CPUs, 0..1
-	Cores []metric.Value
-	Freq  metric.Value // MHz
-	Temp  metric.Value // CPU °C
+	At      time.Time
+	Gap     bool         // the previous sample is too far back (suspend, clock jump); rates are unavailable
+	CPU     metric.Value // busy share of all CPUs, 0..1
+	Cores   []metric.Value
+	Freq    metric.Value       // MHz
+	Temp    metric.Value       // CPU °C
+	Battery *collector.Battery // nil without one
 
 	MemTotal, MemUsed, MemAvailable, MemCached metric.Value // bytes
 	SwapTotal, SwapUsed                        metric.Value
@@ -143,7 +144,7 @@ func (e *Engine) SampleSystem(ctx context.Context) (SystemSample, error) {
 		return SystemSample{}, err
 	}
 	s := SystemSample{
-		At: raw.At, Freq: raw.FreqMHz, Temp: raw.CPUTemp,
+		At: raw.At, Freq: raw.FreqMHz, Temp: raw.CPUTemp, Battery: raw.Battery,
 		MemTotal: raw.MemTotal, MemUsed: raw.MemUsed, MemAvailable: raw.MemAvailable, MemCached: raw.MemCached,
 		SwapTotal: raw.SwapTotal, SwapUsed: raw.SwapUsed,
 		Disks: raw.Disks, Load: raw.Load, Uptime: raw.Uptime,

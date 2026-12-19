@@ -85,13 +85,19 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
 
 1. **Header (1 row):** `◆ procstream`, user@host, OS, cores, uptime. Right: `● LIVE` and the clock,
    or the amber rewind badge `◀ 14:03:12 · 24 min ago` with `esc live`.
+   - Battery, left of `● LIVE`, only on machines with one and only when it fits: wide
+     `battery 62% · 2h10m left · 9.8 W`, `battery 40% charging · 45 min to full` (`ok`),
+     `battery 80% · plugged in`, `battery full`; compact `bat 62%` (`+` when charging). The percent
+     turns amber at 20% and danger at 10% while draining. Read every 10 s (Linux sysfs, energy or
+     charge; macOS pmset; Windows GetSystemPowerStatus). Mice and headsets are not counted.
 2. **What's wrong line (1 row, only when something is):** amber tag (`▲ CPU`, `▲ MEM`, `▲ DISK`,
    `▲ SWAP`) and one sentence naming the cause, e.g. "cargo (7 processes) is using 3.7 of 4 cores".
    `w` (or a click on the line) selects the culprit. When all is well the row reads "all quiet" in
    `muted`, with the busiest app. A family is a process and its descendants, stopping below shells,
    terminals and desktops, and never crossing users. Thresholds (10 s average, on/off so it never
    flickers): CPU 75/60%, memory 90/85% (95% outranks CPU), swap 50/40%, disk 50/30 MiB/s,
-   CPU temperature 90/85 °C. Heat joins the CPU sentence when the CPU is busy (`… 3.6 of 4 cores ·
+   CPU temperature 90/85 °C, battery 10/12% while draining (`▲ BAT` "the battery is at 8%; about
+   14 min left · plug in soon"). Heat joins the CPU sentence when the CPU is busy (`… 3.6 of 4 cores ·
    92°C`); hot while idle gets its own `▲ HOT` line: "the CPU is at 94°C while mostly idle; check
    the fan and vents".
 3. **Tiles (8 rows):** four equal panels titled `1 CPU`, `2 MEMORY`, `3 NETWORK`, `4 DISK`.
