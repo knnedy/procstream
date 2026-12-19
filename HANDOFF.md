@@ -49,7 +49,7 @@
 
 ## Next
 
-1. User approves the flight deck, then write DESIGN.md (palette, glyphs, layouts, motion) for approval.
+1. User approves DESIGN.md (committed, includes the x-kill / a-group key change).
 2. Step 1: engine (collector interface, bug fixes, tiered sampling, ring buffer), remove web.
 
 ## Constraints to remember
