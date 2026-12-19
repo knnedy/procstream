@@ -93,6 +93,8 @@ type Proc struct {
 	RSS     uint64  // bytes
 	Threads int32
 	State   State // StateUnknown where the OS gives no cheap way to read it
+	// Cumulative bytes read and written (storage on Linux, all I/O on Windows), or why not.
+	DiskRead, DiskWrite metric.Value
 }
 
 // State is what a process is doing, as the kernel reports it.

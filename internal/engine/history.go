@@ -71,12 +71,27 @@ type procInfo struct {
 	peakRSS  uint64
 }
 
-// row is one process in one stored snapshot: 16 bytes instead of a full ProcSample.
+// row is one process in one stored snapshot: 24 bytes instead of a full ProcSample.
 type row struct {
-	id     uint32
-	cpu    float32 // NaN when unavailable
-	rssKiB uint32
-	thrSt  uint32 // threads in the low 24 bits, state in the top 8 (no process has 16M threads)
+	id          uint32
+	cpu         float32 // NaN when unavailable
+	rssKiB      uint32
+	thrSt       uint32  // threads in the low 24 bits, state in the top 8 (no process has 16M threads)
+	read, write float32 // bytes per second; NaN when unavailable
+}
+
+func f32(v metric.Value) float32 {
+	if x, ok := v.Get(); ok {
+		return float32(x)
+	}
+	return float32(math.NaN())
+}
+
+func unf32(f float32, why string) metric.Value {
+	if math.IsNaN(float64(f)) {
+		return metric.Unavailable(why)
+	}
+	return metric.Of(float64(f))
 }
 
 func packThreads(threads int32, st collector.State) uint32 {
@@ -134,7 +149,8 @@ func (h *history) addSnapshot(snap ProcSnapshot) []Event {
 			cpu = float32(v)
 			in.peakCPU = max(in.peakCPU, cpu)
 		}
-		st.rows = append(st.rows, row{id: id, cpu: cpu, rssKiB: uint32(min(p.RSS/1024, math.MaxUint32)), thrSt: packThreads(p.Threads, p.State)})
+		st.rows = append(st.rows, row{id: id, cpu: cpu, rssKiB: uint32(min(p.RSS/1024, math.MaxUint32)), thrSt: packThreads(p.Threads, p.State),
+			read: f32(p.DiskRead), write: f32(p.DiskWrite)})
 	}
 	slices.SortFunc(st.rows, func(a, b row) int { return int(a.id) - int(b.id) })
 
@@ -191,6 +207,7 @@ func (h *history) expand(st storedSnap) ProcSnapshot {
 		out.Procs = append(out.Procs, ProcSample{
 			Key: in.key, PPID: in.ppid, Name: in.name, User: in.user, UID: in.uid, Cmd: in.cmd,
 			CPU: cpu, RSS: uint64(r.rssKiB) * 1024, Threads: r.threads(), State: r.state(),
+			DiskRead: unf32(r.read, "not recorded"), DiskWrite: unf32(r.write, "not recorded"),
 		})
 	}
 	return out

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/knnedy/procstream/internal/metric"
 )
 
 // clockTicks is USER_HZ; it is 100 on every mainstream Linux build (and gopsutil assumes the same).
@@ -22,6 +24,8 @@ type procCache struct {
 	bootMs int64
 	meta   map[Key]procMeta // per process: fields that never change
 	page   uint64
+	uid    uint32 // ours: only our own processes' io is readable
+	root   bool
 }
 
 type procMeta struct {
@@ -36,6 +40,7 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.bootMs == 0 {
+		c.uid, c.root = uint32(os.Getuid()), os.Geteuid() == 0
 		b, err := bootTimeMs()
 		if err != nil {
 			return nil, err
@@ -91,6 +96,14 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 		p.Name, p.UID = m.name, m.uid
 		if m.uid >= 0 {
 			p.User = g.users.name(m.uid)
+		}
+		p.DiskRead, p.DiskWrite = noIO, noIO
+		if c.root || (m.uid >= 0 && uint32(m.uid) == c.uid) { // others' io is unreadable: never try
+			if r, w, ok := readIO("/proc/" + e.Name() + "/io"); ok {
+				p.DiskRead, p.DiskWrite = metric.Of(r), metric.Of(w)
+			} else {
+				p.DiskRead, p.DiskWrite = ioDenied, ioDenied // setuid programs refuse even their owner
+			}
 		}
 		out = append(out, p)
 	}
@@ -219,4 +232,36 @@ func Identify(pid int32) (int64, error) {
 	boot := c.bootMs
 	c.mu.Unlock()
 	return boot + st.startTicks*1000/clockTicks, nil
+}
+
+// noIO is why another user's disk I/O is missing.
+var noIO = metric.Unavailable("another user's process (needs root)")
+
+var ioDenied = metric.Unavailable("not readable")
+
+// readIO reads storage bytes (read_bytes, write_bytes) from /proc/PID/io.
+func readIO(path string) (float64, float64, bool) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return 0, 0, false
+	}
+	var r, w float64
+	found := 0
+	for _, line := range strings.Split(string(b), "\n") {
+		k, v, ok := strings.Cut(line, ": ")
+		if !ok {
+			continue
+		}
+		n, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			continue
+		}
+		switch k {
+		case "read_bytes":
+			r, found = n, found+1
+		case "write_bytes":
+			w, found = n, found+1
+		}
+	}
+	return r, w, found == 2
 }

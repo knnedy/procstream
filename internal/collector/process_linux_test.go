@@ -6,6 +6,7 @@ import (
 	"context"
 	"math"
 	"os"
+	"strconv"
 	"testing"
 
 	"github.com/shirou/gopsutil/v4/process"
@@ -109,6 +110,31 @@ func TestLinuxStateLetters(t *testing.T) {
 	for _, p := range procs {
 		if p.PID == int32(os.Getpid()) && p.State != StateRunning && p.State != StateSleeping {
 			t.Fatalf("this test process is %q, want running or sleeping", p.State)
+		}
+	}
+}
+
+func TestOwnProcessDiskIOCounts(t *testing.T) {
+	path := "/proc/" + strconv.Itoa(os.Getpid()) + "/io"
+	_, w0, ok := readIO(path)
+	if !ok {
+		t.Fatal("our own io must be readable")
+	}
+	f, err := os.CreateTemp(".", "iotest") // the package folder is on disk; /tmp is often RAM
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Remove(f.Name()) })
+	f.Write(make([]byte, 1<<20))
+	f.Sync() // write_bytes counts what reaches storage, so flush it
+	f.Close()
+	if _, w1, _ := readIO(path); w1 < w0+1<<20 {
+		t.Skipf("write_bytes went %v -> %v; tmpfs does not count as disk", w0, w1)
+	}
+	procs, _ := NewGopsutil().Processes(context.Background())
+	for _, p := range procs {
+		if p.PID == 1 && os.Geteuid() != 0 && p.DiskRead.OK() {
+			t.Error("init's io is another user's: it must say why, not read")
 		}
 	}
 }

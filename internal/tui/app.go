@@ -321,9 +321,11 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	case "t":
 		t.v.tree, t.viewMoved = !t.v.tree, true
 	case "s":
-		t.v.sort = (t.v.sort + 1) % numSortCols
-		if m.size() != Wide && t.v.sort == byThreads {
-			t.v.sort = (t.v.sort + 1) % numSortCols // compact has no THR column to show the sort
+		for range numSortCols { // skip columns not on screen: a sort you cannot see is a puzzle
+			t.v.sort = (t.v.sort + 1) % numSortCols
+			if t.shown == nil || t.shown[t.v.sort] {
+				break
+			}
 		}
 		t.v.desc, t.viewMoved = t.v.sort.descByDefault(), true
 	case "S":

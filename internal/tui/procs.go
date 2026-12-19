@@ -22,17 +22,18 @@ const (
 	byName
 	byUser
 	byThreads
+	byDisk
 	byGrowth // leak watch: steadiest memory growth first
 	numSortCols
 )
 
 func (s sortCol) title() string {
-	return [...]string{"CPU%", "MEM", "PID", "NAME", "USER", "THR", "↗MEM"}[s]
+	return [...]string{"CPU%", "MEM", "PID", "NAME", "USER", "THR", "DISK/s", "↗MEM"}[s]
 }
 
 // descByDefault: numbers sort biggest first, text A to Z.
 func (s sortCol) descByDefault() bool {
-	return s == byCPU || s == byMem || s == byThreads || s == byGrowth
+	return s == byCPU || s == byMem || s == byThreads || s == byDisk || s == byGrowth
 }
 
 // view is how the user has arranged the table.
@@ -58,6 +59,7 @@ type row struct {
 	count    int
 	members  []engine.ProcSample
 	cpu      float64 // NaN when no member has a CPU value yet
+	disk     float64 // bytes per second read plus written; NaN when no member has one
 	rss      uint64
 	threads  int32
 	user     string
@@ -74,11 +76,14 @@ func procID(k collector.Key) string {
 }
 
 func procRow(p engine.ProcSample, me string) row {
-	cpu := math.NaN()
+	cpu, disk := math.NaN(), math.NaN()
 	if v, ok := p.CPU.Get(); ok {
 		cpu = v
 	}
-	return row{
+	if v, ok := p.Disk().Get(); ok {
+		disk = v
+	}
+	return row{disk: disk,
 		id: procID(p.Key), key: p.Key, name: p.Name, count: 1, members: []engine.ProcSample{p},
 		cpu: cpu, rss: p.RSS, threads: p.Threads, user: p.User, cmd: p.Cmd,
 		risky: p.UID == 0 || (p.User != "" && p.User != me),
@@ -86,11 +91,14 @@ func procRow(p engine.ProcSample, me string) row {
 }
 
 func groupRow(name string, ps []engine.ProcSample, me string) row {
-	r := row{id: "g:" + name, group: true, name: name, count: len(ps), members: ps, cpu: math.NaN()}
+	r := row{id: "g:" + name, group: true, name: name, count: len(ps), members: ps, cpu: math.NaN(), disk: math.NaN()}
 	users := map[string]bool{}
 	for _, p := range ps {
 		if v, ok := p.CPU.Get(); ok {
 			r.cpu = nz(r.cpu) + v
+		}
+		if v, ok := p.Disk().Get(); ok {
+			r.disk = nz(r.disk) + v
 		}
 		r.rss += p.RSS
 		r.threads += p.Threads
@@ -143,6 +151,8 @@ func (v view) less(a, b row) bool {
 		cmp = strings.Compare(a.user, b.user)
 	case byThreads:
 		cmp = int(a.threads) - int(b.threads)
+	case byDisk:
+		cmp = compareF(a.disk, b.disk)
 	case byGrowth:
 		cmp = compareF(v.growthOf(a), v.growthOf(b))
 	}

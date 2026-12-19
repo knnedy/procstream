@@ -102,8 +102,10 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 7. overlays: [x] kill (typed "yes" for risky targets, tagged with space), [x] signal and renice
    (adds procctl.Renice), [x] filter syntax (cpu>50 user:root), [x] follow (f), [x] copy (y, OSC 52 with
    wl-copy/xclip/pbcopy/clip fallback), [x] ports and open files (o; :port lookup built, opens from the palette), [x] help, [x] command palette (with :port, go, pid).
-8. new readings, collector first: [x] temperatures, [x] battery, per-process disk I/O, Linux
+8. new readings, collector first: [x] temperatures, [x] battery, [x] per-process disk I/O, Linux
    service/container per process. Each per OS or reported unavailable.
+   Open decision: per-process I/O costs ~3 ms per 2 s scan (159 own processes) even when no
+   view shows it; reading it only when needed means the TUI telling the collector. Asked, not done.
 9. motion: 150 ms ease-out on big numbers and meters, max 30 fps, no redraw when nothing
    changed, --no-motion.
 10. flags and commands: --interval --theme --color --filter --sort --tree --pid --history
@@ -127,7 +129,7 @@ Decisions (2026-12-19):
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery done, next per-process disk I/O. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); R5 done; 6 rewind done; 7 kill, signal, renice, filter syntax, follow, copy, open files and ports, help, command palette done; item 7 complete; 8: temperatures, battery, per-process disk I/O done, next Linux service/container per process. `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

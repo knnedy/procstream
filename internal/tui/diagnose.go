@@ -52,6 +52,7 @@ type family struct {
 	cpu     float64
 	rss     uint64
 	growth  float64
+	disk    float64 // bytes per second, of the members that can be read
 }
 
 // sessionNames are parents that host unrelated apps: shells, terminals, desktops, service
@@ -96,6 +97,7 @@ func families(procs []engine.ProcSample, growth map[collector.Key]float64) map[c
 		f.cpu += p.CPU.Or(0)
 		f.rss += p.RSS
 		f.growth += growth[p.Key]
+		f.disk += p.Disk().Or(0)
 	}
 	return out
 }
@@ -222,8 +224,14 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 			if w > r {
 				verb, rate = "writing", w
 			}
-			return "DISK", []seg{{"the disk is busy " + verb + " ", m.st(th.Sub)}, {draw.Bytes(rate) + "/s", m.bold(th.Disk)},
-				{dot + "for " + strings.TrimSuffix(draw.Ago(now.Sub(d.since[k])), " ago"), muted}}
+			out := []seg{{"the disk is busy " + verb + " ", m.st(th.Sub)}, {draw.Bytes(rate) + "/s", m.bold(th.Disk)}}
+			if f := top(fams, func(f *family) float64 { return f.disk }); f != nil && f.disk >= 0.3*(r+w) {
+				d.culprit = f.root.Key // names who only when it is most of the traffic we can see
+				out = append(out, seg{dot + "mostly ", muted})
+				out = append(out, m.familyName(f)...)
+				out = append(out, seg{" at " + draw.Bytes(f.disk) + "/s", muted})
+			}
+			return "DISK", append(out, seg{dot + "for " + strings.TrimSuffix(draw.Ago(now.Sub(d.since[k])), " ago"), muted})
 		case diagHot:
 			return "HOT", []seg{{"the CPU is at ", m.st(th.Sub)}, {m.degrees(temp), m.bold(m.tempColor(temp))},
 				{" while mostly idle; check the fan and vents", m.st(th.Sub)}}

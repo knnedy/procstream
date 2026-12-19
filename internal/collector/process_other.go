@@ -62,6 +62,7 @@ func (g *Gopsutil) Processes(ctx context.Context) ([]Proc, error) {
 		if n, err := h.p.NumThreadsWithContext(ctx); err == nil {
 			pr.Threads = n
 		}
+		pr.DiskRead, pr.DiskWrite = procIO(ctx, h.p)
 		out = append(out, pr)
 	}
 	for pid := range otherProcs.handles {

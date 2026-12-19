@@ -96,7 +96,9 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
    `muted`, with the busiest app. A family is a process and its descendants, stopping below shells,
    terminals and desktops, and never crossing users. Thresholds (10 s average, on/off so it never
    flickers): CPU 75/60%, memory 90/85% (95% outranks CPU), swap 50/40%, disk 50/30 MiB/s,
-   CPU temperature 90/85 °C, battery 10/12% while draining (`▲ BAT` "the battery is at 8%; about
+   CPU temperature 90/85 °C. The disk line names who when one app is at least 30% of the I/O
+   we can see: "the disk is busy writing 70 MiB/s · mostly rsync at 62 MiB/s"; `w` selects it.
+   Thresholds continue: CPU temperature 90/85 °C, battery 10/12% while draining (`▲ BAT` "the battery is at 8%; about
    14 min left · plug in soon"). Heat joins the CPU sentence when the CPU is busy (`… 3.6 of 4 cores ·
    92°C`); hot while idle gets its own `▲ HOT` line: "the CPU is at 94°C while mostly idle; check
    the fan and vents".
@@ -130,10 +132,19 @@ Header; the what's wrong line; four tiles of 20 columns showing value, one fact 
 
 - **Title:** `Processes · 312 · grouped by app`, `/ filter` at the right of the border.
   In rewind: `Processes at 14:03:12 · 298`.
-- **Columns (wide):** PID, NAME, USER, THR, MEM, CPU%, LAST 2 MIN, COMMAND.
+- **Columns (wide):** PID, NAME, USER, THR, MEM, CPU%, DISK/s, LAST 2 MIN, COMMAND. The first layout
+  that fits wins, COMMAND needing 12 columns: all; LAST 2 MIN at 12; without THR; without DISK;
+  then without COMMAND (DISK, then THR, kept if they fit); compact is PID, NAME, USER, MEM, CPU%,
+  history. DISK/s appears only once some process's I/O can be read.
+- **DISK/s:** read plus write per second in `disk`; under 1 KiB `0` in `faint`; unreadable `-` in
+  `faint`, the reason in details (`disk  n/a: another user's process (needs root)`), never a fake 0.
+  Details show `disk  read 614 KiB/s · write 19 MiB/s`, `idle`, and `(3 of 5 readable)` for a part.
+  Linux /proc/PID/io (storage bytes; own processes, all as root, never attempted otherwise);
+  Windows counts all I/O, network included; macOS cannot read it without CGO and says so.
 - **Grouping:** by app by default (`▸ firefox 9` with summed CPU, memory and threads). `a` toggles,
   `t` tree, `enter` opens a group.
-- **Sorting:** CPU descending by default; the sort column title is `accent` with `▾`/`▴`. `s` cycles, `S` reverses.
+- **Sorting:** CPU descending by default; the sort column title is `accent` with `▾`/`▴`. `s` cycles
+  through the columns on screen (and leak watch), `S` reverses.
 - **CPU%:** under 1 in `muted`; above, coloured along the CPU gradient; 50 and over in bold.
 - **User:** root and other users in `time`, as a reminder that kill asks first.
 - **LAST 2 MIN:** that process's CPU on a square-root scale, in one colour per row (its current load's).

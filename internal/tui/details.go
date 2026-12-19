@@ -264,6 +264,9 @@ func (m *Model) detailFacts(r row, snap engine.ProcSnapshot, now time.Time) [][2
 		out = append(out, [2]string{"processes", strconv.Itoa(r.count)})
 	}
 	out = append(out, [2]string{"threads", strconv.Itoa(int(r.threads))})
+	if d := m.diskFact(r); d != "" {
+		out = append(out, [2]string{"disk", d})
+	}
 	start := r.key.Start
 	ppid := int32(-1)
 	if len(r.members) > 0 {
@@ -368,4 +371,35 @@ func (m *Model) enterKey() string {
 		return "⏎"
 	}
 	return "enter"
+}
+
+// diskFact is "read 3.1 MiB/s · write 12 MiB/s", "idle", or why it cannot be read.
+func (m *Model) diskFact(r row) string {
+	var rd, wr float64
+	n, why := 0, ""
+	for _, p := range r.members {
+		a, ok1 := p.DiskRead.Get()
+		b, ok2 := p.DiskWrite.Get()
+		if !ok1 || !ok2 {
+			if why == "" {
+				why = p.DiskRead.Reason()
+			}
+			continue
+		}
+		rd, wr, n = rd+a, wr+b, n+1
+	}
+	if n == 0 {
+		if why == "" || why == "warming up" {
+			return ""
+		}
+		return "n/a: " + why
+	}
+	out := "idle"
+	if rd+wr >= 1024 {
+		out = "read " + draw.Bytes(rd) + "/s " + m.th.Glyph.Dot + " write " + draw.Bytes(wr) + "/s"
+	}
+	if n < len(r.members) {
+		out += fmt.Sprintf(" (%d of %d readable)", n, len(r.members))
+	}
+	return out
 }

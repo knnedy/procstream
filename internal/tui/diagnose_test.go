@@ -131,3 +131,36 @@ func TestHotCPUJoinsTheCPULineOrStandsAlone(t *testing.T) {
 		t.Errorf("80°C is normal: %s", tag)
 	}
 }
+
+func TestBusyDiskNamesWhoIsDoingIt(t *testing.T) {
+	m := testModel()
+	mib := float64(1 << 20)
+	procs := []engine.ProcSample{
+		{Key: collector.Key{PID: 50, Start: 1}, PPID: 1, Name: "rsync", User: "dev", UID: 1000, CPU: metric.Of(5),
+			DiskRead: metric.Of(2 * mib), DiskWrite: metric.Of(60 * mib)},
+		{Key: collector.Key{PID: 60, Start: 1}, PPID: 1, Name: "firefox", User: "dev", UID: 1000, CPU: metric.Of(5),
+			DiskRead: metric.Of(0), DiskWrite: metric.Of(mib)},
+		{Key: collector.Key{PID: 70, Start: 1}, PPID: 1, Name: "updatedb", User: "root", UID: 0, CPU: metric.Of(5),
+			DiskRead: metric.Unavailable("another user's process (needs root)"), DiskWrite: metric.Unavailable("x")},
+	}
+	var hist []engine.SystemSample
+	for s := 0; s < 10; s++ {
+		h := sysAt(s, 0.2, 0.5)
+		h.DiskRead, h.DiskWrite = metric.Of(3*mib), metric.Of(70*mib)
+		hist = append(hist, h)
+	}
+	tag, segs := m.diagnose(hist[len(hist)-1], hist, procs)
+	if got := text(segs); tag != "DISK" || !strings.Contains(got, "writing 70 MiB/s · mostly rsync at 62 MiB/s") {
+		t.Fatalf("%s %q", tag, got)
+	}
+	if m.diag.culprit.PID != 50 {
+		t.Error("w selects rsync")
+	}
+	r := procRow(procs[0], "dev")
+	if got := m.diskFact(r); got != "read 2.0 MiB/s · write 60 MiB/s" {
+		t.Errorf("details: %q", got)
+	}
+	if got := m.diskFact(procRow(procs[2], "dev")); got != "n/a: another user's process (needs root)" {
+		t.Errorf("unreadable says why: %q", got)
+	}
+}

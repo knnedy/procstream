@@ -35,8 +35,9 @@ type tableState struct {
 
 	bodyY, bodyH int // where rows were drawn, for the mouse
 
-	follow     string // the followed row's id: pinned on top, selected, kept after it exits
-	followLast *row   // its last copy, shown once it has exited
+	follow     string           // the followed row's id: pinned on top, selected, kept after it exits
+	shown      map[sortCol]bool // sorts whose column is on screen, for s to cycle through
+	followLast *row             // its last copy, shown once it has exited
 }
 
 func newTableState() tableState {
@@ -91,6 +92,15 @@ func (m *Model) columns(l layout, width int) []column {
 		}
 		return []seg{{fmt.Sprintf("%.1f", r.cpu), m.st(m.cpuColor(r.cpu))}}
 	}}
+	disk := column{"DISK/s", 8, true, func(r row) []seg {
+		switch {
+		case math.IsNaN(r.disk):
+			return []seg{{"-", m.st(th.Faint)}} // not readable: said in details, never a fake 0
+		case r.disk < 1024:
+			return []seg{{"0", m.st(th.Faint)}}
+		}
+		return []seg{{draw.Bytes(r.disk), m.st(th.Disk)}}
+	}}
 	histW := 10
 	if l.size == Wide {
 		histW = 20
@@ -117,12 +127,33 @@ func (m *Model) columns(l layout, width int) []column {
 			return s
 		}
 	}
-	cols := []column{pid, name, usr, mem, cpu, hist}
-	flex := 1 // NAME takes the slack in compact; COMMAND does in wide
-	if l.size == Wide {
-		cols = []column{pid, name, usr, thr, mem, cpu, hist, cmd}
-		flex = len(cols) - 1
+	hasDisk := false // a column of dashes is noise: show it once anything can be read
+	for _, r := range m.tbl.rows {
+		hasDisk = hasDisk || !math.IsNaN(r.disk)
 	}
+	short := hist
+	short.w = 12
+	// Layouts best first; the first that fits wins. COMMAND needs 12 columns to be worth it.
+	type layoutCols struct {
+		cols []column
+		cmd  bool
+	}
+	var tries []layoutCols
+	if l.size == Wide {
+		if hasDisk {
+			tries = append(tries,
+				layoutCols{[]column{pid, name, usr, thr, mem, cpu, disk, hist, cmd}, true},
+				layoutCols{[]column{pid, name, usr, thr, mem, cpu, disk, short, cmd}, true},
+				layoutCols{[]column{pid, name, usr, mem, cpu, disk, short, cmd}, true})
+		}
+		tries = append(tries, layoutCols{[]column{pid, name, usr, thr, mem, cpu, hist, cmd}, true})
+		if hasDisk {
+			tries = append(tries, layoutCols{[]column{pid, name, usr, mem, cpu, disk, hist}, false})
+		}
+		tries = append(tries, layoutCols{[]column{pid, name, usr, thr, mem, cpu, hist}, false})
+	}
+	tries = append(tries, layoutCols{[]column{pid, name, usr, mem, cpu, hist}, false})
+	var cols []column
 	need := func() int {
 		n := 0
 		for i, c := range cols {
@@ -130,12 +161,19 @@ func (m *Model) columns(l layout, width int) []column {
 		}
 		return n
 	}
-	// Too narrow: drop COMMAND, then THR, then shorten the history and the names.
-	if l.size == Wide && need()+12 > width {
-		cols, flex = []column{pid, name, usr, thr, mem, cpu, hist}, 1
-	}
-	if need() > width && len(cols) == 7 {
-		cols = []column{pid, name, usr, mem, cpu, hist}
+	flex := 1 // NAME takes the slack without COMMAND; COMMAND does with it
+	for _, t := range tries {
+		cols = t.cols
+		room := 0
+		if t.cmd {
+			room = 12
+		}
+		if need()+room <= width {
+			if t.cmd {
+				flex = len(cols) - 1
+			}
+			break
+		}
 	}
 	if need() > width {
 		cols[len(cols)-1].w = 10
@@ -305,6 +343,14 @@ func (m *Model) drawTable(c *draw.Canvas, r draw.Rect, l layout) {
 
 	spark := m.sparks(visible, l, snap.At)
 	cols := m.columns(l, ir.W-2)
+	t.shown = map[sortCol]bool{byPID: true, byName: true, byUser: true, byGrowth: true}
+	for _, c := range cols {
+		for s := sortCol(0); s < numSortCols; s++ {
+			if c.title == s.title() {
+				t.shown[s] = true
+			}
+		}
+	}
 	x := ir.X + 1
 	for i, col := range cols {
 		title, st := col.title, m.st(th.Muted)

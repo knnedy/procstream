@@ -68,6 +68,7 @@ func commands() []command {
 		{name: "sort name", desc: "sort by name", run: sortBy(byName)},
 		{name: "sort user", desc: "sort by user", run: sortBy(byUser)},
 		{name: "sort threads", desc: "sort by threads", run: sortBy(byThreads)},
+		{name: "sort disk", desc: "sort by disk read plus write", run: sortBy(byDisk)},
 		{name: "group by app", desc: "one row per app", run: func(m *Model, _ string) tea.Cmd {
 			m.tbl.v.group, m.tbl.v.tree, m.tbl.viewMoved = true, false, true
 			return nil

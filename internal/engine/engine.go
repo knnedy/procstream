@@ -72,6 +72,21 @@ type ProcSample struct {
 	Threads int32
 	State   collector.State
 	Cmd     string
+	// Bytes per second read and written over the last interval, or why not.
+	DiskRead, DiskWrite metric.Value
+}
+
+// Disk is read plus write, available only when both are.
+func (p ProcSample) Disk() metric.Value {
+	r, ok1 := p.DiskRead.Get()
+	w, ok2 := p.DiskWrite.Get()
+	if !ok1 || !ok2 {
+		if !ok1 {
+			return p.DiskRead
+		}
+		return p.DiskWrite
+	}
+	return metric.Of(r + w)
 }
 
 // IfaceRate is one network interface's traffic in bytes per second.
@@ -112,7 +127,8 @@ type Engine struct {
 }
 
 type procPrev struct {
-	cpuTime float64
+	cpuTime     float64
+	read, write metric.Value // cumulative bytes
 }
 
 // New returns an engine over c.
@@ -250,13 +266,23 @@ func (e *Engine) SampleProcs(ctx context.Context) (ProcSnapshot, error) {
 		default:
 			ps.CPU = metric.Unavailable("warming up")
 		}
+		warm := metric.Unavailable("warming up")
+		ps.DiskRead, ps.DiskWrite = warm, warm
+		switch {
+		case !p.DiskRead.OK():
+			ps.DiskRead, ps.DiskWrite = p.DiskRead, p.DiskWrite
+		case gap:
+			ps.DiskRead, ps.DiskWrite = metric.Unavailable("gap in sampling"), metric.Unavailable("gap in sampling")
+		case seen && dt > 0:
+			ps.DiskRead, ps.DiskWrite = rate(prev.read, p.DiskRead, dt), rate(prev.write, p.DiskWrite, dt)
+		}
 		cmd, ok := e.cmds[k]
 		if !ok {
 			cmd, _ = e.c.Cmdline(ctx, p.PID)
 			e.cmds[k] = cmd
 		}
 		ps.Cmd = cmd
-		next[k] = procPrev{cpuTime: p.CPUTime}
+		next[k] = procPrev{cpuTime: p.CPUTime, read: p.DiskRead, write: p.DiskWrite}
 		snap.Procs = append(snap.Procs, ps)
 	}
 	for k := range e.cmds {
