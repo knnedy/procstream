@@ -86,7 +86,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    the flight deck's unlabelled lanes and heat strip confused; replaced by titled tiles with
    big numbers, one switchable chart with core bars, process + details panels, history bar.
    R1. [x] palette (one hue per metric, panel fills from the real background), DESIGN.md rewrite.
-   R2. draw pieces: panels with titles, 3x5 big digits, keycaps, vertical core bars.
+   R2. [x] draw pieces: panels with titles, 3x5 big digits, keycaps, vertical core bars.
    R3. main screen, wide and compact (tiles, big chart 1-4, core bars, history bar). REVIEW.
    R4. details panel and activity feed. REVIEW.
    R5. what's wrong line and leak watch. REVIEW.
@@ -108,7 +108,7 @@ Release: the TUI ships as v0.3.0 (1.0 only after real use and all-OS checks).
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1 (palette, DESIGN.md) done; next R2 draw pieces. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1 (palette, DESIGN.md) and R2 (draw pieces) done; next R3 main screen. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

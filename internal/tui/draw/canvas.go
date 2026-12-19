@@ -73,12 +73,17 @@ func (c *Canvas) At(x, y int) Cell {
 }
 
 // Set writes one single-width cell; writes outside the canvas are dropped.
+// A style with no background keeps the cell's, so text and charts sit on panels.
 func (c *Canvas) Set(x, y int, ch string, st Style) {
 	if !c.in(x, y) {
 		return
 	}
 	c.clearWide(x, y)
-	c.cells[y*c.W+x] = Cell{Ch: ch, Style: st}
+	i := y*c.W + x
+	if NoneColor(st.BG) {
+		st.BG = c.cells[i].BG
+	}
+	c.cells[i] = Cell{Ch: ch, Style: st}
 }
 
 // clearWide blanks the other half of a wide grapheme about to be overwritten.
@@ -117,7 +122,7 @@ func (c *Canvas) Text(x, y, w int, s string, st Style, ellipsis string) int {
 		c.Set(x+used, y, g, st)
 		if gw == 2 && c.in(x+used+1, y) {
 			c.clearWide(x+used+1, y)
-			c.cells[y*c.W+x+used+1] = Cell{Ch: "", Style: st}
+			c.cells[y*c.W+x+used+1] = Cell{Ch: "", Style: c.cells[y*c.W+x+used].Style}
 		}
 		used += gw
 	}
