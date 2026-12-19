@@ -76,6 +76,13 @@ func TestProcsAtFindsTheMomentForRewind(t *testing.T) {
 		t.Fatalf("series len %d", len(series))
 	}
 	near(t, "series last", series[2].Value, 30)
+	rss := e.ProcRSS(collector.Key{PID: 1, Start: 1}, t0, t0.Add(4*time.Second))
+	if len(rss) != 3 || rss[0].Value.Or(0) != 4096 {
+		t.Fatalf("rss series = %+v", rss)
+	}
+	if e.ProcRSS(collector.Key{PID: 9, Start: 9}, t0, t0.Add(4*time.Second)) != nil {
+		t.Fatal("an unknown process has no memory history")
+	}
 }
 
 func TestOldDetailsAreForgotten(t *testing.T) {

@@ -287,6 +287,13 @@ func (e *Engine) ProcCPU(k collector.Key, from, to time.Time) []Point {
 	return e.hist.cpuSeries(k, from, to)
 }
 
+// ProcRSS returns one process's memory over [from, to], for the details panel.
+func (e *Engine) ProcRSS(k collector.Key, from, to time.Time) []Point {
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	return e.hist.rssSeries(k, from, to)
+}
+
 // Events returns process starts and exits in [from, to], oldest first.
 func (e *Engine) Events(from, to time.Time) []Event {
 	e.mu.RLock()

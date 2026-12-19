@@ -204,20 +204,38 @@ type Point struct {
 
 // cpuSeries returns one process's CPU across stored snapshots in [from, to].
 func (h *history) cpuSeries(k collector.Key, from, to time.Time) []Point {
+	return h.series(k, from, to, func(r row) metric.Value {
+		if math.IsNaN(float64(r.cpu)) {
+			return metric.Unavailable("warming up")
+		}
+		return metric.Of(float64(r.cpu))
+	})
+}
+
+// rssSeries returns one process's memory in bytes over [from, to].
+func (h *history) rssSeries(k collector.Key, from, to time.Time) []Point {
+	return h.series(k, from, to, func(r row) metric.Value { return metric.Of(float64(r.rssKiB) * 1024) })
+}
+
+// series reads one value of one process from every snapshot in [from, to].
+func (h *history) series(k collector.Key, from, to time.Time, f func(row) metric.Value) []Point {
 	id, ok := h.ids[k]
 	if !ok {
 		return nil
 	}
 	var out []Point
-	for i := 0; i < h.snaps.len(); i++ {
+	for i := max(0, h.snapIndexAt(from)); i < h.snaps.len(); i++ {
 		st := h.snaps.at(i)
-		if st.at.Before(from) || st.at.After(to) {
+		if st.at.Before(from) {
 			continue
+		}
+		if st.at.After(to) {
+			break
 		}
 		j := sort.Search(len(st.rows), func(j int) bool { return st.rows[j].id >= id })
 		v := metric.Unavailable("not running")
-		if j < len(st.rows) && st.rows[j].id == id && !math.IsNaN(float64(st.rows[j].cpu)) {
-			v = metric.Of(float64(st.rows[j].cpu))
+		if j < len(st.rows) && st.rows[j].id == id {
+			v = f(st.rows[j])
 		}
 		out = append(out, Point{At: st.at, Value: v})
 	}
