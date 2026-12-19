@@ -97,3 +97,11 @@ func TestMotionFramesMatchAFullRedraw(t *testing.T) {
 		}
 	}
 }
+
+func TestAFrameWithNothingMovingDrawsNothing(t *testing.T) {
+	m := testModel()
+	m.animating, m.dirty = false, false
+	if cmd := m.onFrame(); cmd != nil || m.dirty {
+		t.Fatal("a frame after everything settled must not redraw the screen")
+	}
+}

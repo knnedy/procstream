@@ -389,7 +389,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 		switch i {
 		case chartCPU:
 			if v, ok := s.CPU.Get(); ok {
-				val = tileValue{num: fmt.Sprintf("%.0f", m.ease("cpu", v*100, 2)), unit: "%"}
+				val = tileValue{num: fmt.Sprintf("%.0f", m.ease("cpu", v*100, 10)), unit: "%"}
 			} else {
 				val = tileValue{text: or(s.CPU, draw.Percent)}
 			}
@@ -433,7 +433,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 				vIn, vOut, fin, fout, floor = s.DiskRead, s.DiskWrite, readOf, writeOf, diskFloor
 				cIn, cOut, gIn, gOut, label = th.Disk, th.DiskOut, "r", "w", "read"
 			}
-			val = sizeValue(m.easeValue(label, vIn, math.Max(4096, 0.05*vIn.Or(0))), "/s")
+			val = sizeValue(m.easeValue(label, vIn, math.Max(64<<10, 0.5*vIn.Or(0))), "/s") // a download starting, not jitter
 			up := series(hist, sw, span, now, fin)
 			top := math.Max(floor, peak(up, series(hist, sw, span, now, fout)))
 			facts[0] = []seg{{gIn + " ", m.bold(cIn)}, {label, m.st(th.Muted)}}
@@ -769,7 +769,7 @@ func (m *Model) coreBars(s engine.SystemSample) []coreBar {
 		if hi-lo > 1 {
 			label = fmt.Sprintf("%d-%d", lo, hi-1)
 		}
-		out = append(out, coreBar{label, m.ease("core "+label, b, 0.03), warming(bv)})
+		out = append(out, coreBar{label, b, warming(bv)})
 	}
 	return out
 }

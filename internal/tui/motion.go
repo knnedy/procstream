@@ -68,11 +68,12 @@ func (m *Model) frameCmd() tea.Cmd {
 }
 
 func (m *Model) onFrame() tea.Cmd {
-	m.framing, m.dirty = false, true
-	if m.animating {
-		return m.frameCmd()
+	m.framing = false
+	if !m.animating { // the last render settled everything: no frame to draw
+		return nil
 	}
-	return nil
+	m.dirty = true
+	return m.frameCmd()
 }
 
 // easeValue eases a metric that is available, leaving unavailable ones as they are.
