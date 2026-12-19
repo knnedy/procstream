@@ -85,11 +85,18 @@ One commit each; build and tests pass before every commit. Packages: internal/th
    Redesign (approved 2026-12-19, mockups https://claude.ai/artifact/MhwiCkVoihyQcs12NU49Vi):
    the flight deck's unlabelled lanes and heat strip confused; replaced by titled tiles with
    big numbers, one switchable chart with core bars, process + details panels, history bar.
-   R1. [x] palette (one hue per metric, panel fills from the real background), DESIGN.md rewrite.
+   R1. [x] palette (one hue per metric), DESIGN.md rewrite. Panels later lost their fills:
+       everything sits on the terminal's own background (no colour seam).
    R2. [x] draw pieces: panels with titles, 3x5 big digits, keycaps, vertical core bars.
-   R3. main screen, wide and compact (tiles, big chart 1-4, core bars, history bar). REVIEW.
-   R4. details panel and activity feed. REVIEW.
-   R5. what's wrong line and leak watch. REVIEW.
+   R3+R4. [x] main screen built from the Main board: tiles, big chart 1-4, core bars, process
+       and details panels, activity feed, history bar. Wide from 120x30 (maximized laptop
+       terminal), big chart shrinks to fit. Key bar lists only keys that work; q quit pinned.
+       Checked dark, light, 16-colour and no-colour. Review renders: TestShot + a scratchpad
+       Chrome renderer (VHS only at the end, for README).
+   G. collector gaps, collector first: process state in details; per-interface network so
+       the tile names the busiest interface. REVIEW.
+   R5. what's wrong line (counts a process family: "cargo and 6 children"), leak watch,
+       details overlay on 80x24. REVIEW.
 6. rewind: [ ] { }, freeze (p), spike jump (n N), marks (m '), compare (c), amber cursor on
    chart and history bar, tiles/table/details at the cursor moment, mouse scrub.
 7. overlays: kill (typed "yes" for risky targets, tagged with space), signal and renice
@@ -106,9 +113,21 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 
 Release: the TUI ships as v0.3.0 (1.0 only after real use and all-OS checks).
 
+Order (agreed 2026-12-19, step by step, review after each): G, R5, 6 rewind, 7 overlays
+(kill), 8 readings, 9-11, then Step 3.
+
+Decisions (2026-12-19):
+- Grouping stays by name; tree (t) shows families. The Main board's "cargo 7" is not built.
+- Details: add process state; no description (no honest source).
+- macOS: lsof (ports) and pmset (battery) are OK, on demand, 2 s timeout, else unavailable.
+- Kill: a group kills all members; SIGTERM, then SIGKILL after 3 s only for survivors;
+  typed "yes" for root, system and other users; refuse PID 1, kernel threads, ourselves.
+- Light theme: no mockup; checked from renders.
+- No Mac/Windows machine: CI adds a step running procstream piped (one real sample) there.
+
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1 (palette, DESIGN.md) and R2 (draw pieces) done; next R3 main screen. The busiest-core experiment is in `git stash` (superseded).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: redesign R1-R4 done (main screen matches the Main board); next G (process state, per-interface network). `make run` builds bin/procstream and runs it. The busiest-core experiment is in `git stash` (superseded).
 
 ## Constraints to remember
 

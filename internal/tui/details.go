@@ -1,0 +1,283 @@
+package tui
+
+import (
+	"fmt"
+	"image/color"
+	"math"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/knnedy/procstream/internal/engine"
+	"github.com/knnedy/procstream/internal/metric"
+	"github.com/knnedy/procstream/internal/tui/draw"
+)
+
+// procSpan is how far back the process sparklines reach (table and details).
+const procSpan = 2 * time.Minute
+
+// detailsWidth is the details panel's width: a third of the screen, 44 to 54 columns.
+func detailsWidth(w int) int { return min(54, max(44, w*54/160)) }
+
+// bucket spreads points over cells covering span back from now, keeping each cell's highest.
+func bucket(pts []engine.Point, cells int, span time.Duration, now time.Time) []float64 {
+	out := make([]float64, cells)
+	for i := range out {
+		out[i] = math.NaN()
+	}
+	per := float64(span) / float64(cells)
+	for _, p := range pts {
+		v, ok := p.Value.Get()
+		col := cells - 1 - int(float64(now.Sub(p.At))/per)
+		if !ok || col < 0 || col >= cells {
+			continue
+		}
+		if math.IsNaN(out[col]) || v > out[col] {
+			out[col] = v
+		}
+	}
+	return out
+}
+
+// addInto sums b into a cell by cell; a cell stays NaN only if both are.
+func addInto(a, b []float64) {
+	for i := range a {
+		if !math.IsNaN(b[i]) {
+			a[i] = nz(a[i]) + b[i]
+		}
+	}
+}
+
+// memberSeries is the summed history of a row's processes, one value per cell.
+func (m *Model) memberSeries(r row, cells int, now time.Time, read func(engine.ProcSample) []engine.Point) []float64 {
+	sum := make([]float64, cells)
+	for i := range sum {
+		sum[i] = math.NaN()
+	}
+	for _, p := range r.members {
+		addInto(sum, bucket(read(p), cells, procSpan, now))
+	}
+	return sum
+}
+
+// drawDetails is the panel at the right of the process list: what the selected row is,
+// its CPU and memory over the last minutes, a few facts and the recent activity.
+func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
+	th, g := m.th, m.th.Glyph
+	snap := m.eng.LatestProcs()
+	now := snap.At
+	sel := indexOf(m.tbl.rows, m.tbl.sel)
+	var title []seg
+	var cur row
+	if sel >= 0 {
+		cur = m.tbl.rows[sel]
+		title = []seg{{cur.name, m.bold(th.FG)}, m.sep(), {strconv.Itoa(int(cur.key.PID)), m.st(th.Muted)}}
+		if cur.group {
+			title[2].text = strconv.Itoa(cur.count) + " processes"
+		}
+	} else {
+		title = []seg{{"Details", m.bold(th.FG)}}
+	}
+	draw.Panel{Border: th.Accent, Fill: th.Raised, Title: dsegs(title...)}.Draw(c, r, g)
+	ir := r.Inner()
+	x, w := ir.X+2, ir.W-4
+	if w < 20 || ir.H < 8 {
+		return
+	}
+	bottom := ir.Y + ir.H
+	if sel < 0 {
+		m.line(c, x, ir.Y+1, w, seg{"Nothing selected. ", m.st(th.Muted)}, seg{"j", m.st(th.Accent)}, seg{" / ", m.st(th.Muted)}, seg{"k", m.st(th.Accent)}, seg{" pick a process.", m.st(th.Muted)})
+		return
+	}
+	y := ir.Y + 1
+
+	// Name and command.
+	name := []seg{{cur.name, m.bold(th.FG)}}
+	if cur.exited {
+		name = append(name, seg{"  exited", m.st(th.Time)})
+	}
+	m.line(c, x, y, w, name...)
+	cmd := cur.cmd
+	if cur.group && len(cur.members) > 0 {
+		cmd = cur.members[0].Cmd
+	}
+	m.line(c, x, y+1, w, seg{cmd, m.st(th.Muted)})
+	y += 3
+
+	// CPU and memory, each a value, a fact and a sparkline.
+	cpu := m.memberSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
+		return m.eng.ProcCPU(p.Key, now.Add(-procSpan), now)
+	})
+	cpuVal := "n/a"
+	if !math.IsNaN(cur.cpu) {
+		cpuVal = draw.CorePercent(metric.Of(cur.cpu))
+	}
+	cpuCol := th.CPU(min(1, nz(cur.cpu)/100))
+	m.metricLine(c, x, y, w, "CPU", seg{cpuVal, m.bold(cpuCol)}, coresFact(cur.cpu))
+	m.detailSpark(c, x, y+1, w, cpu, func(v float64) float64 { return sparkLevel(v) }, cpuCol)
+	y += 3
+
+	mem := m.memberSeries(cur, w, now, func(p engine.ProcSample) []engine.Point {
+		return m.eng.ProcRSS(p.Key, now.Add(-procSpan), now)
+	})
+	memFact := ""
+	if !cur.group {
+		if _, pk, ok := m.eng.Peak(cur.key); ok {
+			memFact = "peak " + draw.Bytes(float64(pk))
+		}
+	} else if t, ok := m.eng.LatestSystem().MemTotal.Get(); ok && t > 0 {
+		memFact = fmt.Sprintf("%.1f%% of memory", float64(cur.rss)/t*100)
+	}
+	top := math.Max(peak(mem), 1)
+	m.metricLine(c, x, y, w, "MEM", seg{draw.Bytes(float64(cur.rss)), m.bold(th.Mem)}, memFact)
+	m.detailSpark(c, x, y+1, w, mem, func(v float64) float64 { return 0.15 + 0.85*v/top }, th.Mem)
+	y += 4
+
+	// Facts, then the activity feed anchored to the bottom with the keys under it.
+	facts := m.detailFacts(cur, snap, now)
+	events := m.activity(now)
+	keysY := bottom - 1
+	room := keysY - y - len(facts) - 2 // rows left for the activity header and events
+	nev := min(len(events), max(0, room-1), 6)
+	if room < 2 {
+		facts = facts[:max(0, min(len(facts), keysY-y-1))]
+	}
+	for i, f := range facts {
+		m.line(c, x, y+i, w, seg{fmt.Sprintf("%-10s", f[0]), m.st(th.Muted)}, seg{f[1], m.st(th.Sub)})
+	}
+	if nev > 0 {
+		ay := keysY - 1 - nev
+		hx := m.line(c, x, ay, w, seg{"ACTIVITY ", m.bold(th.Muted)})
+		for xx := hx; xx < x+w; xx++ {
+			c.Set(xx, ay, g.H, m.st(th.Border))
+		}
+		for i, e := range events[:nev] {
+			m.drawEvent(c, x, ay+1+i, w, e)
+		}
+	}
+	kx := x
+	for _, k := range [][2]string{{"j", "next"}, {"k", "previous"}, {"t", "tree"}} { // kill and renice come with item 7
+		kx = draw.Keycap(c, kx, keysY, x+w, k[0], k[1], th)
+	}
+}
+
+// metricLine is "CPU  98.0%      one full core".
+func (m *Model) metricLine(c *draw.Canvas, x, y, w int, label string, val seg, fact string) {
+	th := m.th
+	m.line(c, x, y, 5, seg{label, m.st(th.Muted)})
+	m.line(c, x+5, y, 11, val)
+	m.line(c, x+16, y, w-16, seg{fact, m.st(th.Muted)})
+}
+
+// detailSpark draws a sparkline with faint dots where the process was not yet running.
+func (m *Model) detailSpark(c *draw.Canvas, x, y, w int, vals []float64, level func(float64) float64, col color.Color) {
+	th := m.th
+	lv := make([]float64, len(vals))
+	for i, v := range vals {
+		lv[i] = math.NaN()
+		if math.IsNaN(v) {
+			c.Set(x+i, y, th.Glyph.Dot, m.st(th.Faint))
+			continue
+		}
+		lv[i] = math.Max(0.13, nz(level(v))) // running but idle still shows a floor
+	}
+	draw.Spark(c, x, y, w, lv, th.Glyph, func(float64) color.Color { return col })
+}
+
+// coresFact says CPU in cores, the way people think about it.
+func coresFact(v float64) string {
+	switch {
+	case math.IsNaN(v):
+		return ""
+	case v < 1:
+		return "idle"
+	case v < 90:
+		return fmt.Sprintf("%.0f%% of one core", v)
+	case v <= 110:
+		return "one full core"
+	}
+	return fmt.Sprintf("%.1f cores", v/100)
+}
+
+func (m *Model) detailFacts(r row, snap engine.ProcSnapshot, now time.Time) [][2]string {
+	dot := " " + m.th.Glyph.Dot + " "
+	var out [][2]string
+	user := r.user
+	if user == "" {
+		user = "n/a"
+	}
+	out = append(out, [2]string{"user", user})
+	if r.group {
+		out = append(out, [2]string{"processes", strconv.Itoa(r.count)})
+	}
+	out = append(out, [2]string{"threads", strconv.Itoa(int(r.threads))})
+	start := r.key.Start
+	ppid := int32(-1)
+	if len(r.members) > 0 {
+		ppid = r.members[0].PPID
+		for _, p := range r.members { // a group started when its oldest member did
+			if p.Key.Start < start || start == 0 {
+				start = p.Key.Start
+			}
+		}
+	}
+	if start > 0 {
+		t := time.UnixMilli(start)
+		label := "started"
+		if r.group {
+			label = "oldest"
+		}
+		out = append(out, [2]string{label, t.Format("15:04:05") + dot + draw.Ago(now.Sub(t))})
+	}
+	if !r.group && ppid > 0 {
+		parent := strconv.Itoa(int(ppid))
+		for _, p := range snap.Procs {
+			if p.Key.PID == ppid {
+				parent = p.Name + dot + parent
+				break
+			}
+		}
+		out = append(out, [2]string{"parent", parent})
+	}
+	return out
+}
+
+// activity is the notable starts and exits of the whole history, newest first.
+func (m *Model) activity(now time.Time) []engine.Event {
+	var out []engine.Event
+	for _, e := range m.eng.Events(now.Add(-historySpan), now) {
+		if cpu, rss, ok := m.eng.Peak(e.Key); ok && (cpu >= notableCPU || rss >= notableRSS) {
+			out = append(out, e)
+		}
+	}
+	slices.Reverse(out)
+	return out
+}
+
+func (m *Model) drawEvent(c *draw.Canvas, x, y, w int, e engine.Event) {
+	th, g := m.th, m.th.Glyph
+	mark, markCol, verb := g.Started, th.OK, " started"
+	if e.Kind != engine.Started {
+		mark, markCol, verb = g.Exited, th.Muted, " exited"
+	}
+	fact := ""
+	if cpu, rss, ok := m.eng.Peak(e.Key); ok {
+		if e.Kind == engine.Started && cpu >= notableCPU {
+			fact = fmt.Sprintf("%.0f%%", cpu)
+		} else if rss >= notableRSS {
+			fact = "peak " + draw.Bytes(float64(rss))
+		} else {
+			fact = fmt.Sprintf("peak %.0f%%", cpu)
+		}
+	}
+	fw := len([]rune(fact))
+	m.line(c, x, y, w-fw-1, seg{e.At.Local().Format("15:04:05") + " ", m.st(th.Muted)}, seg{mark + " ", m.st(markCol)}, seg{e.Name, m.st(th.FG)}, seg{verb, m.st(th.Muted)})
+	m.line(c, x+w-fw, y, fw, seg{fact, m.st(th.Sub)})
+}
+
+func (m *Model) enterKey() string {
+	if m.th.Glyph.Unicode {
+		return "⏎"
+	}
+	return "enter"
+}

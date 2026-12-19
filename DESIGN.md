@@ -44,9 +44,9 @@ hue. Amber means only rewind and timestamps of the past.
 - **CPU gradient**, idle to full, dark: #5eead4 → #66e4e0 → #72dbef → #7dd3fc → #fcd34d → #fb7185.
   Light: #0f8f7e → #0e8794 → #0b7aa8 → #0369a1 → #b45309 → #e11d48.
   Load stays cool (mint to sky) up to 60%, turns yellow near 80% and coral at 100%.
-- **Panel fills:** panels sit 2% off the terminal's own background toward the text colour; the focused
-  tile and the details panel sit 4.5% off ("raised"). They follow the background the terminal reports,
-  so they work on any colour scheme. No fills in 16 colours or without colour.
+- **No fills:** everything sits on the terminal's own background, so there is never a colour seam
+  between the terminal and ProcStream. Panels are borders; focus is a border in the metric's colour.
+  The only tints (keycaps, selected row) are derived from the background the terminal reports.
 - **Dimmed** (after the rewind cursor, behind overlays): each colour blended 62% toward the background.
 - **Theme** follows the terminal background (detected); `--theme dark|light` overrides.
 - **256-colour** terminals use the nearest colour. **16-colour** terminals use the explicit column above,
@@ -78,8 +78,8 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
 | Class | Size | Shows |
 | --- | --- | --- |
 | too small | under 80x24 | "ProcStream needs 80x24; this is WxH" |
-| compact | 80–119 cols or under 40 rows | header, 4 small tiles, process panel, history bar, keys |
-| wide | 120+ cols and 40+ rows | header, 4 tiles, big chart with core bars, process and details panels, history bar, keys |
+| compact | 80–119 cols or under 30 rows | header, 4 small tiles, process panel, history bar, keys |
+| wide | 120+ cols and 30+ rows (big chart shrinks to fit) | header, 4 tiles, big chart with core bars, process and details panels, history bar, keys |
 
 ### Wide, top to bottom
 
@@ -93,7 +93,7 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
    - Two facts at the right: CPU top core and frequency; memory total and swap; upload and interface;
      disk write and device.
    - A sparkline (memory: a used/cache/free meter) and one caption (load, legend, scale).
-   - The tile whose chart is open has a border in its own colour and a raised fill.
+   - The tile whose chart is open has a border and title in its own colour.
 4. **Big chart (11 rows):** titled with the metric and window (`CPU · last 2½ min`).
    - Y labels 100%, 50%, 0% with dotted gridlines; time labels along the bottom; `now` at the right.
    - Network and disk show in (up) and out (down) on one shared scale, the scale printed.
@@ -129,7 +129,7 @@ Header; four tiles of 20 columns showing value, one fact and a sparkline; the pr
 
 ### Details panel
 
-Raised fill, border in `accent` (amber in rewind), titled `name · pid`.
+Border in `accent` (amber in rewind), titled `name · pid`.
 
 - Name in bold with a short description, then the full command in `muted`.
 - `CPU` and `MEM` with values, a fact each (`one full core`, `peak 640 MiB`) and a sparkline each.

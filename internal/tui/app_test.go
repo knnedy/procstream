@@ -24,7 +24,7 @@ func content(m *Model) string { return ansi.Strip(m.View().Content) }
 func TestClassify(t *testing.T) {
 	cases := map[[2]int]Size{
 		{79, 40}: TooSmall, {120, 23}: TooSmall, {80, 24}: Compact, {119, 50}: Compact,
-		{200, 39}: Compact, {120, 40}: Wide, {160, 48}: Wide,
+		{200, 29}: Compact, {120, 30}: Wide, {150, 37}: Wide, {160, 48}: Wide,
 	}
 	for wh, want := range cases {
 		if got := classify(wh[0], wh[1]); got != want {

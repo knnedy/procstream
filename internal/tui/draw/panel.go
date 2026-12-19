@@ -156,6 +156,11 @@ func Keycap(c *Canvas, x, y, limit int, key, label string, th theme.Theme) int {
 	return x + 2
 }
 
+// KeycapWidth is the cells Keycap uses for key and label, without the trailing gap.
+func KeycapWidth(key, label string) int {
+	return ansi.StringWidth(key) + 3 + ansi.StringWidth(label)
+}
+
 // VBar draws a vertical bar filling v in [0,1] of r from the bottom, at eighth-cell
 // precision. An empty bar leaves a baseline in base so the slot stays visible.
 func VBar(c *Canvas, r Rect, v float64, g theme.Glyphs, col, base color.Color) {

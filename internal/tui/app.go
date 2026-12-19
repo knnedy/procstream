@@ -4,6 +4,7 @@ package tui
 import (
 	"context"
 	"fmt"
+	"image/color"
 	"os"
 	"strings"
 
@@ -28,15 +29,15 @@ type Size int
 
 const (
 	TooSmall Size = iota // under 80x24
-	Compact              // 80-119 columns or under 40 rows
-	Wide                 // 120+ columns and 40+ rows
+	Compact              // 80-119 columns or under 30 rows
+	Wide                 // 120+ columns and 30+ rows (a maximized laptop terminal)
 )
 
 func classify(w, h int) Size {
 	switch {
 	case w < 80 || h < 24:
 		return TooSmall
-	case w >= 120 && h >= 40:
+	case w >= 120 && h >= 30:
 		return Wide
 	}
 	return Compact
@@ -62,6 +63,10 @@ type Model struct {
 	dirty  bool
 
 	tbl tableState
+
+	termBg         color.Color // the background the terminal reported, nil until it does
+	chart          int         // the big chart: chartCPU, chartMem, chartNet or chartDisk
+	tileY0, tileY1 int         // rows the tiles were drawn on, for the mouse
 }
 
 // New builds the model; th is the starting theme until the terminal reports its background.
@@ -105,13 +110,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if !msg.IsDark() {
 				mode = theme.Light
 			}
+			m.termBg = msg.Color
 			m.th = theme.New(mode, m.th.Depth, m.th.Glyph.Unicode).WithBackground(msg.Color)
 			m.dirty = true
 		}
 	case tea.ColorProfileMsg:
 		if m.autoColor {
 			if d := depthOf(msg.Profile); d != m.th.Depth {
-				m.th = theme.New(m.th.Mode, d, m.th.Glyph.Unicode)
+				m.th = theme.New(m.th.Mode, d, m.th.Glyph.Unicode).WithBackground(m.termBg) // keep the reported background
 				m.dirty = true
 			}
 		}
@@ -129,12 +135,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.moveSel(3)
 		}
 	case tea.MouseClickMsg:
+		if msg.Button == tea.MouseLeft && msg.Y >= m.tileY0 && msg.Y < m.tileY1 && m.w >= 4 {
+			m.chart, m.dirty = min(3, msg.X/(m.w/4)), true // a click on a tile opens its chart
+			return m, nil
+		}
 		t := &m.tbl
 		if i := t.off + msg.Y - t.bodyY; msg.Button == tea.MouseLeft && msg.Y >= t.bodyY && msg.Y < t.bodyY+t.bodyH && i < len(t.rows) {
 			if t.rows[i].id == t.sel && t.rows[i].group { // clicking the selected group opens it
 				m.toggleOpen(t.rows[i], t.rows[i].open)
 			}
-			t.sel, m.dirty = t.rows[i].id, true
+			t.sel, t.picked, m.dirty = t.rows[i].id, true, true
 		}
 	}
 	return m, nil
@@ -170,6 +180,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	switch k.String() {
 	case "q":
 		return tea.Quit
+	case "1", "2", "3", "4":
+		m.chart, m.dirty = int(k.String()[0]-'1'), true
 	case "j", "down":
 		m.moveSel(1)
 	case "k", "up":
@@ -188,8 +200,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		t.v.tree, t.viewMoved = !t.v.tree, true
 	case "s":
 		t.v.sort = (t.v.sort + 1) % numSortCols
-		if m.size() != Wide && (t.v.sort == byUser || t.v.sort == byThreads) {
-			t.v.sort = byCPU // compact has no USER or THR column to show the sort
+		if m.size() != Wide && t.v.sort == byThreads {
+			t.v.sort = (t.v.sort + 1) % numSortCols // compact has no THR column to show the sort
 		}
 		t.v.desc, t.viewMoved = t.v.sort.descByDefault(), true
 	case "S":
@@ -207,7 +219,7 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 				for j := i; j >= 0; j-- {
 					if t.rows[j].group {
 						m.toggleOpen(t.rows[j], true)
-						t.sel = t.rows[j].id
+						t.sel, t.picked = t.rows[j].id, true
 						break
 					}
 				}

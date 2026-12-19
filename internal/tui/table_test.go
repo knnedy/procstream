@@ -153,7 +153,7 @@ func TestClickSelectsRow(t *testing.T) {
 func TestSelectedRowIsOneSegmentWithABar(t *testing.T) {
 	m := tableModel(sample)
 	c := draw.New(160, 1)
-	m.drawRow(c, m.columns(newLayout(160, 48), 158), 0, m.tbl.rows[0], nil, true)
+	m.drawRow(c, m.columns(newLayout(160, 48), 158), 0, 0, 160, m.tbl.rows[0], nil, true)
 	if c.At(0, 0).Ch != "▌" {
 		t.Fatalf("bar = %q", c.At(0, 0).Ch)
 	}
@@ -188,5 +188,35 @@ func TestSparkScaleIsAbsoluteAndReadable(t *testing.T) {
 	low, mid, full := sparkLevel(12), sparkLevel(50), sparkLevel(250)
 	if !(low > 0.3 && low < mid && mid < full && full == 1) {
 		t.Fatalf("levels 12%%=%.2f 50%%=%.2f 250%%=%.2f", low, mid, full)
+	}
+}
+
+func TestColumnsAlwaysFitThePanel(t *testing.T) {
+	m := tableModel(sample)
+	for _, wh := range [][3]int{{160, 48, 104}, {120, 40, 74}, {80, 24, 76}, {200, 50, 140}} {
+		cols := m.columns(newLayout(wh[0], wh[1]), wh[2])
+		n := 0
+		for i, c := range cols {
+			n += c.w + colGap(cols, i)
+		}
+		if n > wh[2]+1 { // the last gap may hang past the edge
+			t.Errorf("%dx%d: columns need %d cells, panel has %d", wh[0], wh[1], n, wh[2])
+		}
+	}
+}
+
+func TestSelectionStaysOnTopUntilTheUserPicks(t *testing.T) {
+	m := tableModel(sample)
+	top := selName(m)
+	m.tbl.sel = m.tbl.rows[2].id // set by an earlier refresh, not by the user
+	m.refreshRows(sample, t0)
+	if selName(m) != top {
+		t.Fatalf("before any key the top row stays selected, got %q", selName(m))
+	}
+	press(m, "j")
+	picked := selName(m)
+	m.refreshRows(sample, t0)
+	if selName(m) != picked {
+		t.Fatal("after j the selection follows the chosen process")
 	}
 }

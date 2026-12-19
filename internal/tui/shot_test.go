@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image/color"
 	"os"
 	"path/filepath"
 	"testing"
@@ -56,30 +57,53 @@ func TestShot(t *testing.T) {
 		t.Skip("set PROCSTREAM_SHOT")
 	}
 	out := os.Getenv("PROCSTREAM_SHOT_OUT")
+	if u := os.Getenv("PROCSTREAM_SHOT_USER"); u != "" { // made-up recordings name a made-up user
+		userName = u
+	}
 	eng, static := replay(t, path)
 	type shot struct {
 		name string
 		w, h int
 		act  func(m *Model)
+		th   *theme.Theme // nil: dark truecolor
 	}
+	themed := func(t theme.Theme) *theme.Theme { return &t }
 	openFirstGroup := func(m *Model) {
 		for _, r := range m.tbl.rows {
 			if r.group && r.count > 2 {
-				m.tbl.sel = r.id
+				m.tbl.sel, m.tbl.picked = r.id, true
 				m.toggleOpen(r, false)
 				return
 			}
 		}
 	}
 	shots := []shot{
-		{"deck", 80, 24, nil},
-		{"deck", 160, 48, nil},
-		{"group", 160, 48, openFirstGroup},
-		{"tree", 80, 24, func(m *Model) { press(m, "t") }},
-		{"filter", 80, 24, func(m *Model) { press(m, "/", "c", "o", "d", "e") }},
+		{"deck", 80, 24, nil, nil},
+		{"deck", 160, 48, nil, nil},
+		{"group", 160, 48, openFirstGroup, nil},
+		{"tree", 80, 24, func(m *Model) { press(m, "t") }, nil},
+		{"filter", 80, 24, func(m *Model) { press(m, "/", "c", "o", "d", "e") }, nil},
+		{"open", 160, 48, func(m *Model) {
+			openFirstGroup(m)
+			m.refreshRows(m.eng.LatestProcs().Procs, m.eng.LatestProcs().At)
+			press(m, "j")
+		}, nil},
+		{"deck", 150, 37, nil, nil}, // a maximized laptop terminal
+		{"light", 150, 37, nil, themed(theme.New(theme.Light, theme.TrueColor, true).WithBackground(color.White))},
+		{"c16", 150, 37, nil, themed(theme.New(theme.Dark, theme.ANSI16, true))},
+		{"nocolor", 150, 37, nil, themed(theme.New(theme.Dark, theme.NoColor, false))},
+		{"open", 120, 40, func(m *Model) {
+			openFirstGroup(m)
+			m.refreshRows(m.eng.LatestProcs().Procs, m.eng.LatestProcs().At)
+			press(m, "j")
+		}, nil},
 	}
 	for _, sh := range shots {
-		m := New(eng, static, nil, theme.New(theme.Dark, theme.TrueColor, true), Options{})
+		th := theme.New(theme.Dark, theme.TrueColor, true)
+		if sh.th != nil {
+			th = *sh.th
+		}
+		m := New(eng, static, nil, th, Options{})
 		m.Update(tea.WindowSizeMsg{Width: sh.w, Height: sh.h})
 		m.View() // build rows, as the first frame does
 		if sh.act != nil {

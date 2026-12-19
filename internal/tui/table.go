@@ -27,6 +27,7 @@ type tableState struct {
 	filtering bool   // typing into the filter
 	rows      []row  // rows as last drawn, for keys and mouse
 	viewMoved bool   // the user changed the view, so a missing row was not an exit
+	picked    bool   // the user chose a row; until then the selection stays on the top row
 
 	ghost      *row // the selected process that just exited
 	ghostAt    int
@@ -60,7 +61,7 @@ func (m *Model) columns(l layout, width int) []column {
 		}
 		return []seg{{strconv.Itoa(int(r.key.PID)), m.st(th.Muted)}}
 	}}
-	name := column{"NAME", 18, false, func(r row) []seg {
+	name := column{"NAME", 22, false, func(r row) []seg {
 		s := []seg{{r.prefix, m.st(th.Faint)}, {r.name, m.st(th.FG)}}
 		if r.group {
 			s[1].st = m.bold(th.FG)
@@ -68,15 +69,15 @@ func (m *Model) columns(l layout, width int) []column {
 		}
 		return s
 	}}
-	usr := column{"USER", 10, false, func(r row) []seg {
+	usr := column{"USER", 8, false, func(r row) []seg {
 		st := m.st(th.Sub)
 		if r.risky { // kill needs a typed confirmation
 			st = m.st(th.Time)
 		}
 		return []seg{{r.user, st}}
 	}}
-	thr := column{"THR", 5, true, func(r row) []seg { return []seg{{strconv.Itoa(int(r.threads)), m.st(th.Sub)}} }}
-	mem := column{"MEM", 8, true, func(r row) []seg { return []seg{{draw.Bytes(float64(r.rss)), m.st(th.FG)}} }}
+	thr := column{"THR", 4, true, func(r row) []seg { return []seg{{strconv.Itoa(int(r.threads)), m.st(th.Sub)}} }}
+	mem := column{"MEM", 9, true, func(r row) []seg { return []seg{{draw.Bytes(float64(r.rss)), m.st(th.FG)}} }}
 	cpu := column{"CPU%", 7, true, func(r row) []seg {
 		if math.IsNaN(r.cpu) {
 			return []seg{{"…", m.st(th.Muted)}}
@@ -87,7 +88,7 @@ func (m *Model) columns(l layout, width int) []column {
 	if l.size == Wide {
 		histW = 20
 	}
-	hist := column{"", histW, false, nil} // drawn as a sparkline, not text
+	hist := column{"", histW, false, nil} // drawn as a sparkline; its title says how far back
 	cmd := column{"COMMAND", 0, false, func(r row) []seg {
 		c := r.cmd
 		if c == "" {
@@ -95,18 +96,42 @@ func (m *Model) columns(l layout, width int) []column {
 		}
 		return []seg{{c, m.st(th.Sub)}}
 	}}
-	cols := []column{pid, name, mem, cpu, hist}
+	cols := []column{pid, name, usr, mem, cpu, hist}
 	flex := 1 // NAME takes the slack in compact; COMMAND does in wide
 	if l.size == Wide {
 		cols = []column{pid, name, usr, thr, mem, cpu, hist, cmd}
 		flex = len(cols) - 1
 	}
-	fixed := len(cols) * 2
-	for _, c := range cols {
-		fixed += c.w
+	need := func() int {
+		n := 0
+		for i, c := range cols {
+			n += c.w + colGap(cols, i)
+		}
+		return n
 	}
-	cols[flex].w = max(cols[flex].w, width-fixed+cols[flex].w)
+	// Too narrow: drop COMMAND, then THR, then shorten the history and the names.
+	if l.size == Wide && need()+12 > width {
+		cols, flex = []column{pid, name, usr, thr, mem, cpu, hist}, 1
+	}
+	if need() > width && len(cols) == 7 {
+		cols = []column{pid, name, usr, mem, cpu, hist}
+	}
+	if need() > width {
+		cols[len(cols)-1].w = 10
+	}
+	if over := need() - width; over > 0 {
+		cols[1].w = max(10, cols[1].w-over)
+	}
+	cols[flex].w = max(cols[flex].w, width-need()+cols[flex].w)
 	return cols
+}
+
+// colGap is the space after column i: one, or two before the history and the command.
+func colGap(cols []column, i int) int {
+	if i+1 < len(cols) && (cols[i+1].cell == nil || cols[i+1].title == "COMMAND") {
+		return 2
+	}
+	return 1
 }
 
 // cpuColor follows DESIGN.md: muted under 1%, plain to 10%, warming above.
@@ -152,7 +177,7 @@ func (m *Model) refreshRows(procs []engine.ProcSample, now time.Time) []row {
 	default:
 		idx = m.resolve(rows, t.sel)
 	}
-	if idx < 0 && len(rows) > 0 {
+	if (idx < 0 || !t.picked) && len(rows) > 0 && t.ghost == nil {
 		idx = 0
 	}
 	t.sel = ""
@@ -204,21 +229,25 @@ func (m *Model) moveSel(d int) {
 		return
 	}
 	i := max(0, min(len(t.rows)-1, m.selIndex()+d))
-	t.sel = t.rows[i].id
+	t.sel, t.picked = t.rows[i].id, true
 	m.dirty = true
 }
 
-func (m *Model) drawTable(c *draw.Canvas, l layout, y, bottom int) {
+// drawTable draws the process panel over r: title and hints in the border, then the
+// column header and the rows that fit.
+func (m *Model) drawTable(c *draw.Canvas, r draw.Rect, l layout) {
 	th, t := m.th, &m.tbl
 	snap := m.eng.LatestProcs()
-	rows := m.refreshRows(snap.Procs, time.Now())
-
-	if l.size == Wide || t.filtering || t.v.filter != "" {
-		m.drawTableTitle(c, l, y, matching(snap.Procs, t.v.filter), len(snap.Procs))
-		y++
+	rows := t.rows // built by drawDeck first, so the details panel sees the same rows
+	if r.H < 3 {
+		return
 	}
-	// Body rows and scrolling.
-	t.bodyY, t.bodyH = y+1, max(0, bottom-y-1)
+	title, hint := m.tableTitle(l, matching(snap.Procs, t.v.filter), len(snap.Procs))
+	draw.Panel{Border: th.Border, Fill: th.Panel, Title: dsegs(title...), Right: dsegs(hint...)}.Draw(c, r, th.Glyph)
+	ir := r.Inner()
+	y := ir.Y
+
+	t.bodyY, t.bodyH = y+1, max(0, ir.H-1)
 	sel := indexOf(rows, t.sel)
 	if sel >= 0 {
 		if sel < t.off {
@@ -232,34 +261,38 @@ func (m *Model) drawTable(c *draw.Canvas, l layout, y, bottom int) {
 	visible := rows[t.off:min(len(rows), t.off+t.bodyH)]
 
 	spark := m.sparks(visible, l, snap.At)
-	cols := m.columns(l, m.w-2)
-	x := 1
-	for _, col := range cols {
+	cols := m.columns(l, ir.W-2)
+	x := ir.X + 1
+	for i, col := range cols {
 		title, st := col.title, m.st(th.Muted)
+		if col.cell == nil {
+			title = "LAST 2 MIN"
+		}
 		if title != "" && title == t.v.sort.title() {
 			arrow := th.Glyph.SortAsc
 			if t.v.desc {
 				arrow = th.Glyph.SortDesc
 			}
-			title, st = title+arrow, m.st(th.Accent)
+			title, st = title+arrow, m.bold(th.Accent)
 		}
 		if col.right {
 			c.TextRight(x, y, col.w, title, st, "")
 		} else {
 			c.Text(x, y, col.w, title, st, "")
 		}
-		x += col.w + 2
+		x += col.w + colGap(cols, i)
 	}
 	y++
-	for i, r := range visible {
-		m.drawRow(c, cols, y+i, r, spark[r.id], t.off+i == sel)
+	for i, row := range visible {
+		m.drawRow(c, cols, ir.X, y+i, ir.W, row, spark[row.id], t.off+i == sel)
 	}
 	if len(rows) == 0 && t.v.filter != "" {
-		m.line(c, 1, y, m.w-2, seg{"no process matches \"" + t.v.filter + "\"", m.st(th.Muted)}, seg{"  esc", m.st(th.Accent)}, seg{" clears it", m.st(th.Muted)})
+		m.line(c, ir.X+1, y, ir.W-2, seg{"no process matches \"" + t.v.filter + "\"", m.st(th.Muted)}, seg{"  esc", m.st(th.Accent)}, seg{" clears it", m.st(th.Muted)})
 	}
 }
 
-func (m *Model) drawTableTitle(c *draw.Canvas, l layout, y, shown, total int) {
+// tableTitle is the panel title (name, count, view, filter) and the hint at its right.
+func (m *Model) tableTitle(l layout, shown, total int) ([]seg, []seg) {
 	th, t := m.th, &m.tbl
 	count := strconv.Itoa(total)
 	if t.v.filter != "" {
@@ -280,59 +313,52 @@ func (m *Model) drawTableTitle(c *draw.Canvas, l layout, y, shown, total int) {
 		}
 		segs = append(segs, m.sep(), seg{"/ ", m.st(th.Accent)}, seg{t.v.filter, m.st(th.FG)}, seg{cursor, m.st(th.Accent)})
 	}
-	m.line(c, 1, y, m.w-2, segs...)
-
 	var hint []seg
 	switch {
 	case t.filtering:
 		hint = append(m.key("enter", "keep"), append([]seg{m.sep()}, m.key("esc", "clear")...)...)
 	case l.size == Wide:
-		g := "group"
-		if t.v.group && !t.v.tree {
-			g = "ungroup"
-		}
-		hint = append(m.key("a", g), append([]seg{m.sep()}, m.key("t", "tree")...)...)
-		hint = append(hint, append([]seg{m.sep()}, m.key("/", "filter")...)...)
+		hint = m.key("/", "filter")
 	}
-	if hw := width(hint...); hw > 0 && hw+width(segs...)+4 < m.w {
-		m.line(c, m.w-1-hw, y, hw, hint...)
-	}
+	return segs, hint
 }
 
-func (m *Model) drawRow(c *draw.Canvas, cols []column, y int, r row, spark []float64, selected bool) {
+// drawRow draws one row across w cells from x0: the selection bar sits at x0.
+func (m *Model) drawRow(c *draw.Canvas, cols []column, x0, y, w int, r row, spark []float64, selected bool) {
 	th := m.th
-	x := 1
-	for _, col := range cols {
+	x := x0 + 1
+	rowCol := th.CPU(min(1, nz(r.cpu)/100))
+	for i, col := range cols {
 		if col.cell == nil {
-			// Same gradient as the CPU lane: calm cyan, warm only near a full core.
-			draw.Spark(c, x, y, col.w, spark, th.Glyph, func(v float64) color.Color { return th.CPU(v * v) })
+			// One steady colour per row (its current load), so busy rows don't flicker.
+			draw.Spark(c, x, y, col.w, spark, th.Glyph, func(float64) color.Color { return rowCol })
 		} else {
 			segs := col.cell(r)
 			if col.right {
-				x0 := x + col.w - min(col.w, width(segs...))
-				m.line(c, x0, y, col.w-(x0-x), segs...)
+				xr := x + col.w - min(col.w, width(segs...))
+				m.line(c, xr, y, col.w-(xr-x), segs...)
 			} else {
 				m.line(c, x, y, col.w, segs...)
 			}
 		}
-		x += col.w + 2
+		x += col.w + colGap(cols, i)
 	}
 	if r.exited {
-		c.Map(draw.Rect{X: 0, Y: y, W: m.w, H: 1}, func(s draw.Style) draw.Style { return draw.Style{FG: th.Muted} })
-		c.Text(cols[0].w+3, y, cols[1].w, r.name+" exited", m.st(th.Muted), th.Glyph.Ellipsis)
+		c.Map(draw.Rect{X: x0, Y: y, W: w, H: 1}, func(s draw.Style) draw.Style { return draw.Style{FG: th.Muted, BG: s.BG} })
+		c.Text(x0+1+cols[0].w+colGap(cols, 0), y, cols[1].w, r.name+" exited", m.st(th.Muted), th.Glyph.Ellipsis)
 	}
 	if !selected {
 		return
 	}
 	// The selected row is styled as one segment, so inner colours never break the bar.
-	c.Map(draw.Rect{X: 1, Y: y, W: m.w - 1, H: 1}, func(s draw.Style) draw.Style {
+	c.Map(draw.Rect{X: x0, Y: y, W: w, H: 1}, func(s draw.Style) draw.Style {
 		if th.SelReverse {
 			return draw.Style{Attr: draw.Reverse}
 		}
 		s.BG = th.Sel
 		return s
 	})
-	c.Set(0, y, th.Glyph.Select, m.st(th.Accent))
+	c.Set(x0, y, th.Glyph.Select, draw.Style{FG: th.Accent, BG: c.At(x0, y).BG})
 }
 
 // sparkLevel maps CPU% to a bar height on a square-root scale: absolute and ordered,
@@ -356,25 +382,10 @@ func (m *Model) sparks(rows []row, l layout, now time.Time) map[string][]float64
 			keys = append(keys, p.Key)
 		}
 	}
-	series := m.eng.ProcCPUMany(keys, now.Add(-time.Duration(cells)*procEvery), now)
+	series := m.eng.ProcCPUMany(keys, now.Add(-procSpan), now)
 	out := make(map[string][]float64, len(rows))
 	for _, r := range rows {
-		sum := make([]float64, cells)
-		for i := range sum {
-			sum[i] = math.NaN()
-		}
-		for _, p := range r.members {
-			pts := series[p.Key]
-			for i, pt := range pts { // align on the newest point
-				j := cells - len(pts) + i
-				if j < 0 {
-					continue
-				}
-				if v, ok := pt.Value.Get(); ok {
-					sum[j] = nz(sum[j]) + v
-				}
-			}
-		}
+		sum := m.memberSeries(r, cells, now, func(p engine.ProcSample) []engine.Point { return series[p.Key] })
 		for i, v := range sum {
 			sum[i] = sparkLevel(v)
 		}
