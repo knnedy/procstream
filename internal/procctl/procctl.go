@@ -211,3 +211,20 @@ func Tree(procs []Target, root collector.Key) []collector.Key {
 	}
 	return out
 }
+
+// SigInfo is a signal the user can pick, with what it does in plain words.
+type SigInfo struct {
+	Name, Desc string
+}
+
+// ErrUnsupported means this OS has no such action.
+var ErrUnsupported = errors.New("not supported on this system")
+
+// ErrRaise means only an administrator may raise a process's priority.
+var ErrRaise = errors.New("only root can raise priority (lowering works on your own processes)")
+
+// Priority is one choice of scheduling priority: a nice value on Unix, a class on Windows.
+type Priority struct {
+	Value int
+	Label string
+}

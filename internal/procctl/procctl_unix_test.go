@@ -108,3 +108,38 @@ func TestAssess(t *testing.T) {
 		t.Error("Windows SYSTEM account must count as system")
 	}
 }
+
+func TestSendByName(t *testing.T) {
+	k, _ := spawn(t, "trap 'exit 7' USR1; while :; do sleep 0.05; done")
+	if err := Send(k, "NOPE"); err != ErrUnsupported {
+		t.Fatalf("unknown signal: %v", err)
+	}
+	if err := Send(k, "USR1"); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for running(k) && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if running(k) {
+		t.Fatal("USR1 did not reach the trap")
+	}
+	if err := Send(k, "TERM"); err != collector.ErrExited {
+		t.Fatalf("a gone process is never signalled: %v", err)
+	}
+}
+
+func TestLowerPriorityAndRead(t *testing.T) {
+	k, _ := spawn(t, "exec sleep 30")
+	if err := SetPriority(k, 10); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := PriorityOf(k); err != nil || n != 10 {
+		t.Fatalf("nice = %d %v, want 10", n, err)
+	}
+	if os.Geteuid() != 0 {
+		if err := SetPriority(k, 0); err != ErrRaise {
+			t.Fatalf("raising without root: %v, want ErrRaise", err)
+		}
+	}
+}

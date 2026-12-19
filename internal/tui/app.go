@@ -84,6 +84,8 @@ type Model struct {
 	tags      map[collector.Key]bool // processes tagged with space for one kill
 	kill      *killState             // the open kill confirmation
 	terminate func(context.Context, []collector.Key, time.Duration) []procctl.Result
+	action    *actionState // the open signal or renice overlay
+	acts      procActions
 }
 
 // New builds the model; th is the starting theme until the terminal reports its background.
@@ -92,7 +94,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate,
+		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(),
 	}
 }
 
@@ -121,6 +123,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case updateMsg:
 		m.dirty = true
 		return m, m.waitUpdate()
+	case actionDoneMsg:
+		if msg.bad {
+			m.sayBad(msg.text)
+		} else {
+			m.say(msg.text)
+		}
 	case killDoneMsg:
 		if s, bad := killReport(msg); bad {
 			m.sayBad(s)
@@ -216,6 +224,9 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if m.kill != nil {
 		return m.killKey(k)
 	}
+	if m.action != nil {
+		return m.actionKey(k)
+	}
 	if m.pending != "" {
 		m.markKey(k.String())
 		return nil
@@ -238,6 +249,10 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		m.selectCulprit()
 	case "x":
 		m.openKill()
+	case "K":
+		m.openAction(actSignal)
+	case "r":
+		m.openAction(actRenice)
 	case "space":
 		m.toggleTag()
 	case "1", "2", "3", "4":

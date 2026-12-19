@@ -213,6 +213,8 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawKeys(c, l)
 	if m.kill != nil {
 		m.drawKill(c)
+	} else if m.action != nil {
+		m.drawAction(c)
 	} else if m.comparing {
 		m.drawCompare(c)
 	} else if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
@@ -890,12 +892,12 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		}
 	}
 	switch {
-	case m.kill != nil:
-		pairs = nil // the confirmation shows its own keys
+	case m.kill != nil || m.action != nil:
+		pairs = nil // the overlay shows its own keys
 	case m.comparing:
 		pairs = [][2]string{{"esc", "close"}}
 	case len(m.tags) > 0 && !m.mo.rewind:
-		pairs = [][2]string{{"x", "kill tagged"}, {"space", "tag"}, {"esc", "untag all"}}
+		pairs = [][2]string{{"x", "kill tagged"}, {"K", "signal"}, {"r", "renice"}, {"space", "tag"}, {"esc", "untag all"}}
 	case m.pending == "m":
 		pairs = [][2]string{{"a-z", "name this moment"}, {"esc", "cancel"}}
 	case m.pending == "'":

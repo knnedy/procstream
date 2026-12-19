@@ -209,7 +209,7 @@ func (m *Model) drawDetails(c *draw.Canvas, r draw.Rect) {
 }
 
 func (m *Model) detailKeys(c *draw.Canvas, x, w, y int) {
-	for _, k := range [][2]string{{"x", "kill"}, {"j", "next"}, {"k", "previous"}, {"t", "tree"}} {
+	for _, k := range [][2]string{{"x", "kill"}, {"r", "renice"}, {"K", "signal"}, {"t", "tree"}} {
 		x = draw.Keycap(c, x, y, x+w, k[0], k[1], m.th)
 	}
 }

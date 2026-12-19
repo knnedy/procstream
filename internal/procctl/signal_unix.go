@@ -41,3 +41,33 @@ func mapErr(err error) error {
 	}
 	return err
 }
+
+var unixSignals = map[string]syscall.Signal{
+	"TERM": syscall.SIGTERM, "INT": syscall.SIGINT, "HUP": syscall.SIGHUP, "QUIT": syscall.SIGQUIT,
+	"KILL": syscall.SIGKILL, "STOP": syscall.SIGSTOP, "CONT": syscall.SIGCONT,
+	"USR1": syscall.SIGUSR1, "USR2": syscall.SIGUSR2,
+}
+
+// Signals lists what Send accepts here, most common first.
+func Signals() []SigInfo {
+	return []SigInfo{
+		{"TERM", "ask it to exit"},
+		{"INT", "interrupt, like ctrl+c"},
+		{"HUP", "hang up; many daemons reload"},
+		{"QUIT", "quit and dump core"},
+		{"KILL", "force it to stop now"},
+		{"STOP", "pause it"},
+		{"CONT", "resume it"},
+		{"USR1", "user signal 1 (app-defined)"},
+		{"USR2", "user signal 2 (app-defined)"},
+	}
+}
+
+// Send sends the named signal to exactly the process k names.
+func Send(k collector.Key, name string) error {
+	s, ok := unixSignals[name]
+	if !ok {
+		return ErrUnsupported
+	}
+	return signal(k, s)
+}

@@ -183,7 +183,7 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   - Target: the tagged processes, else the selected row (a group is every member). In rewind,
     only processes still running now. Frame and title in `danger`: `Kill · firefox · 9 processes`.
   - Body: count, memory and owners; the command for one process; the plan; then, in `muted`,
-    what is skipped: PID 1, kernel threads and ProcStream itself are never killed from here.
+    what is skipped: PID 1, kernel threads and ProcStream itself are never touched from here.
     Risky targets add, in bold `danger`, `▲ Owned by root (2), postgres (1): type yes to kill.`
     and the kill keycap appears only once `yes` is typed. The key of the kill keycap is red.
   - The kill runs in the background; a note reports it: `chrome · 15 processes: 14 exited,
@@ -192,6 +192,14 @@ Border in `accent` (amber in rewind), titled `name · pid`.
     where the selection bar goes (the bar itself turns red when selected); the panel title says
     `3 tagged`; the key bar becomes `x kill tagged · space tag · esc untag all`.
 - **Signal / renice:** `K` and `r`, same frame, with a list of choices.
+  - Same targets, skips and typed `yes` rule as kill (any action on root, system or another user's
+    processes needs it). The list comes first, the facts below it; `j` `k` choose, `enter` applies.
+  - Signal (frame in `danger`): TERM, INT, HUP, QUIT, KILL, STOP, CONT, USR1, USR2, each with what
+    it does in plain words. Windows offers only KILL ("end the process now").
+  - Renice (frame in `accent`): nice 19 (lowest) down to −20 (highest), starting on the current
+    level, marked `● now`. Windows offers its classes idle to high (never realtime). Raising
+    priority without root fails with "only root can raise priority".
+  - A note reports the outcome: `sent HUP to firefox · 9 processes`, or `2 of 9 failed (…)`.
 - **Filter (`/`):** inline in the panel title. Plain text matches name, command and user; `cpu>50`,
   `mem>1G`, `user:root`, `pid:123` narrow it.
 - **Command palette (`:`):** fuzzy list of every action with its key; also `port 3000` and `kill name`.

@@ -145,3 +145,75 @@ func TestTaggedProcessesAreKilledTogether(t *testing.T) {
 		t.Fatalf("killed %v, tags left %d", *killed, len(m.tags))
 	}
 }
+
+// fakeActs records what signal and renice did; the targets' nice starts at 0.
+type fakeActs struct {
+	sent map[collector.Key]string
+	nice map[collector.Key]int
+}
+
+func useFakeActs(m *Model) *fakeActs {
+	f := &fakeActs{sent: map[collector.Key]string{}, nice: map[collector.Key]int{}}
+	m.acts.send = func(k collector.Key, name string) error { f.sent[k] = name; return nil }
+	m.acts.setPriority = func(k collector.Key, v int) error {
+		if v < f.nice[k] {
+			return procctl.ErrRaise
+		}
+		f.nice[k] = v
+		return nil
+	}
+	m.acts.priorityOf = func(k collector.Key) (int, error) { return f.nice[k], nil }
+	return f
+}
+
+func TestSignalPicksFromAListAndSendsToEveryMember(t *testing.T) {
+	m, _ := killModel(t)
+	f := useFakeActs(m)
+	m.acts.signals = func() []procctl.SigInfo {
+		return []procctl.SigInfo{{Name: "TERM", Desc: "ask it to exit"}, {Name: "HUP", Desc: "hang up"}}
+	}
+	selectName(t, m, "editor")
+	press(m, "K")
+	if out := content(m); !strings.Contains(out, "Signal") || !strings.Contains(out, "hang up") || !strings.Contains(out, "send TERM to 2") {
+		t.Fatal("the signal list shows each signal with what it does")
+	}
+	press(m, "j")
+	run(m, m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter}))
+	if len(f.sent) != 2 || f.sent[collector.Key{PID: 400, Start: 4}] != "HUP" {
+		t.Fatalf("sent %v", f.sent)
+	}
+	if !strings.Contains(content(m), "sent HUP to editor · 2 processes") {
+		t.Fatal("the outcome is reported")
+	}
+}
+
+func TestReniceMarksTheCurrentLevelAndReportsFailures(t *testing.T) {
+	m, _ := killModel(t)
+	f := useFakeActs(m)
+	f.nice[collector.Key{PID: 400, Start: 4}], f.nice[collector.Key{PID: 401, Start: 5}] = 10, 10
+	selectName(t, m, "editor")
+	press(m, "r")
+	if a := m.action; a == nil || a.choices[a.now].value != 10 || a.cur != a.now {
+		t.Fatal("renice starts on the current level, marked now")
+	}
+	press(m, "j", "j") // down the list is higher priority: 10, 5, 0
+	run(m, m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter}))
+	if out := content(m); !strings.Contains(out, "2 of 2 failed (only root can raise priority") {
+		t.Fatalf("raising without root says why:\n%s", out)
+	}
+}
+
+func TestSignallingRootNeedsATypedYes(t *testing.T) {
+	m, _ := killModel(t)
+	f := useFakeActs(m)
+	selectName(t, m, "sshd")
+	press(m, "K", "enter")
+	if len(f.sent) != 0 || m.action == nil || !m.action.typing {
+		t.Fatal("enter on a root process asks for yes first")
+	}
+	press(m, "y", "e", "s")
+	run(m, m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter}))
+	if len(f.sent) != 1 {
+		t.Fatalf("sent %v", f.sent)
+	}
+}

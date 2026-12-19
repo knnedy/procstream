@@ -50,6 +50,14 @@ func refuseKill(p engine.ProcSample) string {
 
 // openKill builds the confirmation for the tagged processes, or else the selected row.
 func (m *Model) openKill() {
+	if k := m.pickTargets(); k != nil {
+		m.kill, m.dirty = k, true
+	}
+}
+
+// pickTargets is what an action applies to: the tagged processes, else the selected row,
+// split into allowed targets and refused ones, with the owners that need a typed "yes".
+func (m *Model) pickTargets() *killState {
 	alive := map[collector.Key]engine.ProcSample{}
 	for _, p := range m.eng.LatestProcs().Procs {
 		alive[p.Key] = p
@@ -78,8 +86,8 @@ func (m *Model) openKill() {
 		}
 	}
 	if len(picked) == 0 {
-		m.say("nothing to kill: it has already exited")
-		return
+		m.say("nothing to act on: it has already exited")
+		return nil
 	}
 	for _, p := range picked {
 		if refuseKill(p) != "" {
@@ -96,7 +104,7 @@ func (m *Model) openKill() {
 			k.risky[owner]++
 		}
 	}
-	m.kill, m.dirty = k, true
+	return k
 }
 
 // killKey handles a key while the confirmation is open.
@@ -198,9 +206,10 @@ func (m *Model) tagged(r row) bool {
 	return true
 }
 
-// drawKill is the kill confirmation over the dimmed screen.
-func (m *Model) drawKill(c *draw.Canvas) {
-	th, g, k := m.th, m.th.Glyph, m.kill
+// targetLines describes what an action applies to: count, memory, owners, the command or
+// the tagged list, the kill plan, what is skipped and whose processes need a typed "yes".
+func (m *Model) targetLines(k *killState, verb string) [][]seg {
+	th, g := m.th, m.th.Glyph
 	dot := " " + g.Dot + " "
 	var rss uint64
 	users := map[string]bool{}
@@ -235,7 +244,7 @@ func (m *Model) drawKill(c *draw.Canvas) {
 		}
 	}
 	add()
-	if n > 0 {
+	if n > 0 && verb == "kill" {
 		plan := "Sends SIGTERM, then SIGKILL after 3 s to any still running."
 		if runtime.GOOS == "windows" {
 			plan = "Ends them at once: Windows has no gentle way to ask."
@@ -254,9 +263,9 @@ func (m *Model) drawKill(c *draw.Canvas) {
 		slices.Sort(reasons)
 		lead := fmt.Sprintf("Skips %s: ", plural(len(k.refused), "process", "processes"))
 		if n == 0 {
-			lead = "Nothing to kill: "
+			lead = "Nothing to " + verb + ": "
 		}
-		add(seg{lead + strings.Join(reasons, ", ") + " are never killed from here.", m.st(th.Muted)})
+		add(seg{lead + strings.Join(reasons, ", ") + " are never touched from here.", m.st(th.Muted)})
 	}
 	if k.needsYes() {
 		var who []string
@@ -268,9 +277,17 @@ func (m *Model) drawKill(c *draw.Canvas) {
 		if c := k.risky["another user"]; c > 0 {
 			who = append(who, fmt.Sprintf("another user (%d)", c))
 		}
-		add(seg{g.Started + " Owned by " + strings.Join(who, ", ") + ": type yes to kill.", m.bold(th.Danger)})
+		add(seg{g.Started + " Owned by " + strings.Join(who, ", ") + ": type yes to " + verb + ".", m.bold(th.Danger)})
 	}
 
+	return lines
+}
+
+// drawKill is the kill confirmation over the dimmed screen.
+func (m *Model) drawKill(c *draw.Canvas) {
+	th, g, k := m.th, m.th.Glyph, m.kill
+	lines := m.targetLines(k, "kill")
+	n := len(k.targets)
 	w := min(m.w-4, 76)
 	h := len(lines) + 5
 	r := draw.Rect{X: (m.w - w) / 2, Y: max(1, (m.h-1-h)/2), W: w, H: h}

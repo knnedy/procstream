@@ -41,3 +41,16 @@ func signal(k collector.Key, _ sig) error {
 	}
 	return nil
 }
+
+// Signals lists what Send accepts here: Windows can only end a process.
+func Signals() []SigInfo {
+	return []SigInfo{{"KILL", "end the process now (Windows has no other signals)"}}
+}
+
+// Send ends the process k names; Windows has no other signals.
+func Send(k collector.Key, name string) error {
+	if name != "KILL" {
+		return ErrUnsupported
+	}
+	return signal(k, sigKill)
+}
