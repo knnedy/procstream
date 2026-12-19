@@ -135,6 +135,14 @@ sha256sum -c checksums.txt
 
 ---
 
+## Updating
+
+```bash
+procstream update      # asks before installing; -y skips the question
+```
+
+It downloads the latest release and checks it against `checksums.txt` before replacing the binary. If you installed to `/usr/local/bin`, run it with `sudo`.
+
 ## Uninstalling
 
 ```bash

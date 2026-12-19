@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"io/fs"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/knnedy/procstream/internal/config"
 	"github.com/knnedy/procstream/internal/proc"
+	"github.com/knnedy/procstream/internal/update"
 	"github.com/knnedy/procstream/internal/ws"
 )
 
@@ -124,6 +126,20 @@ func printBanner(cfg *config.Config) {
 	fmt.Println()
 }
 
+// runUpdate handles `procstream update [-y]`.
+func runUpdate(args []string) int {
+	yes := len(args) > 0 && (args[0] == "-y" || args[0] == "--yes")
+	u, err := update.New(Version, os.Stdin, os.Stdout, yes)
+	if err == nil {
+		err = u.Run(context.Background())
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "update failed:", err)
+		return 1
+	}
+	return 0
+}
+
 func repeatChar(char string, n int) string {
 	result := ""
 	for range n {
@@ -136,6 +152,9 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == "-version" {
 		fmt.Printf("procstream %s\n", Version)
 		os.Exit(0)
+	}
+	if len(os.Args) > 1 && (os.Args[1] == "update" || os.Args[1] == "-update" || os.Args[1] == "--update") {
+		os.Exit(runUpdate(os.Args[2:]))
 	}
 
 	cfg := config.Parse()
