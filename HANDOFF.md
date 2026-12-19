@@ -7,7 +7,7 @@
 - Step 0 done: DESIGN.md approved (flight deck; kill on `x`, grouping on `a`).
 - Step 1 (engine) in progress. Plan, in order:
   1. [x] remove web dashboard, HTTP server, Next.js (binary prints one text sample for now)
-  2. [ ] metric.Value (number or "unavailable, because")
+  2. [x] metric.Value (number or "unavailable, because")
   3. [ ] Collector interface + fake
   4. [ ] gopsutil system collector
   5. [ ] process collector (Linux /proc fast path, cached usernames)
@@ -59,7 +59,7 @@
 
 ## Next
 
-1. Continue Step 1 at item 2 (metric.Value).
+1. Continue Step 1 at item 3 (Collector interface + fake).
 
 ## Constraints to remember
 
