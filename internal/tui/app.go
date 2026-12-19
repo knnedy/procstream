@@ -86,6 +86,9 @@ type Model struct {
 	terminate func(context.Context, []collector.Key, time.Duration) []procctl.Result
 	action    *actionState // the open signal or renice overlay
 	copy      *copyState   // the open copy overlay
+	insp      *inspState   // the open "what it has open" overlay
+	inspect   func(context.Context, collector.Key) collector.Inspection
+	ports     portCache // the selected process's listening ports, for details
 	clip      func(string) (string, error)
 	acts      procActions
 }
@@ -96,7 +99,7 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		eng: eng, static: static, updates: updates, opts: opts, th: th,
 		autoTheme: opts.Theme == "" || opts.Theme == "auto",
 		autoColor: opts.Color == "" || opts.Color == "auto",
-		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip,
+		canvas:    draw.New(0, 0), dirty: true, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect,
 	}
 }
 
@@ -124,7 +127,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.w, m.h, m.dirty = msg.Width, msg.Height, true
 	case updateMsg:
 		m.dirty = true
-		return m, m.waitUpdate()
+		return m, tea.Batch(m.waitUpdate(), m.portsCmd())
+	case inspectDoneMsg:
+		if m.insp != nil && m.insp.label == msg.label {
+			m.insp.pids, m.insp.results, m.insp.loading, m.dirty = msg.pids, msg.results, false, true
+		}
+	case portsMsg:
+		if m.ports.key == msg.key {
+			m.ports.ports, m.dirty = msg.ports, true
+		}
 	case copyDoneMsg:
 		m.say(copyReport(msg))
 	case actionDoneMsg:
@@ -234,6 +245,10 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 	if m.copy != nil {
 		return m.copyKey(k)
 	}
+	if m.insp != nil {
+		m.inspKey(k)
+		return nil
+	}
 	if m.pending != "" {
 		m.markKey(k.String())
 		return nil
@@ -258,6 +273,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		m.toggleFollow()
 	case "y":
 		m.openCopy()
+	case "o":
+		return m.openInspect()
 	case "x":
 		m.openKill()
 	case "K":

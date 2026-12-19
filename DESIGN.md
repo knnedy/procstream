@@ -223,6 +223,17 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   terminal (OSC 52, works over SSH) and, on a local session, to wl-copy, xclip, xsel, pbcopy or clip,
   since some terminals ignore OSC 52. The note is honest: `copied PID 41790`, or `… through the
   terminal; if it does not paste, install wl-clipboard` when no tool took it.
+- **Open (`o`):** what the selected process or group has open, read once in the background
+  (`reading…` meanwhile), never sampled. Frame in `accent`, `Open · firefox · 9 processes`, three
+  sections: LISTENING (address in bold `net`), CONNECTIONS (`local → remote  established`), FILES
+  (fd and path, with pipes and other handles counted in the header). A group adds a PID column and
+  reads at most 32 processes, saying how many it skipped. When the OS hides it, the section says
+  why (`hidden: another user's process (run ProcStream with sudo to see it)`), never an empty list.
+  `j` `k`, `ctrl+d` `ctrl+u`, `g` `G` scroll. Linux reads /proc (the process's own network
+  namespace); Windows uses the OS tables; macOS uses lsof with a 2 s limit, reported if missing.
+- **Ports in details:** a `listens  3000, 8080` fact for the selected process, re-read every 5 s
+  only while the details panel shows it (Linux and Windows; on macOS only `o` reads it, as lsof is
+  too heavy to poll).
 - **Help (`?`):** every key, grouped by screen.
 
 ## Motion

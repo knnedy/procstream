@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/knnedy/procstream/internal/collector"
@@ -297,6 +298,13 @@ func (m *Model) detailFacts(r row, snap engine.ProcSnapshot, now time.Time) [][2
 			}
 		}
 		out = append(out, [2]string{"parent", parent})
+	}
+	if !r.group && m.ports.key == r.key && len(m.ports.ports) > 0 && !m.mo.rewind { // what it listens on now
+		ps := make([]string, len(m.ports.ports))
+		for i, p := range m.ports.ports {
+			ps[i] = strconv.FormatUint(uint64(p), 10)
+		}
+		out = append(out, [2]string{"listens", strings.Join(ps, ", ")})
 	}
 	return out
 }

@@ -217,6 +217,8 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 		m.drawAction(c)
 	} else if m.copy != nil {
 		m.drawCopy(c)
+	} else if m.insp != nil {
+		m.drawInspect(c)
 	} else if m.comparing {
 		m.drawCompare(c)
 	} else if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
@@ -878,7 +880,7 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	}
 	var right []seg
 	if l.size == Wide {
-		pairs = [][2]string{{"1-4", "chart"}, {"/", "filter"}, {"x", "kill"}, {"[", "rewind"}, {"p", "freeze"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}
+		pairs = [][2]string{{"1-4", "chart"}, {"/", "filter"}, {"x", "kill"}, {"o", "open files"}, {"[", "rewind"}, {"p", "freeze"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}
 		if u := m.eng.Self(); u.RSS.OK() { // nothing until the first scan finds us
 			right = []seg{{"procstream " + or(u.CPU, draw.CorePercent) + " " + th.Glyph.Dot + " " + or(u.RSS, draw.Size), m.st(th.Muted)}}
 		}
@@ -894,7 +896,7 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		}
 	}
 	switch {
-	case m.kill != nil || m.action != nil || m.copy != nil:
+	case m.kill != nil || m.action != nil || m.copy != nil || m.insp != nil:
 		pairs = nil // the overlay shows its own keys
 	case m.comparing:
 		pairs = [][2]string{{"esc", "close"}}
