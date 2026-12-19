@@ -1,4 +1,4 @@
-.PHONY: build run dev test check golden install clean
+.PHONY: build run dev test check golden shots install clean
 
 # Pure Go, like the release builds.
 export CGO_ENABLED=0
@@ -32,6 +32,13 @@ check:
 golden:
 	go test ./internal/tui -run Golden -update
 	git diff --stat internal/tui/testdata/golden
+
+# Screenshots of every colour mode at both sizes into dist/shots, from --demo (needs vhs and ttyd).
+# One tape at a time: each runs a headless browser.
+shots: build
+	vhs scripts/vhs/wide.tape
+	vhs scripts/vhs/compact.tape
+	vhs scripts/vhs/light.tape
 
 # Put the binary on your PATH, replacing /usr/local/bin/procstream (asks for your password).
 install: build

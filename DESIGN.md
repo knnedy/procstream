@@ -363,6 +363,8 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 
 ## Verification for every screen
 
-- **VHS screenshots** at 80x24 and 160x48 for dark truecolor, light truecolor, 256 colours, 16 colours and `NO_COLOR`.
+- **VHS screenshots** (`make shots`, tapes in `scripts/vhs`, from `--demo`) at 80x24 and 160x48 for
+  dark truecolor, forced light, 256 colours, 16 colours and `NO_COLOR`, plus auto in a light terminal.
 - **Real-terminal check** in Ptyxis before a screen is called done.
-- **`teatest` golden files** for layout at each size class.
+- **Golden files** (`make golden`, `internal/tui/testdata/golden`) for layout at each size class and
+  every overlay, as plain text from the demo laptop; a colour-depth test checks the codes sent.
