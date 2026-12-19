@@ -235,7 +235,11 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 
 func (m *Model) drawHeader(c *draw.Canvas, l layout, s engine.SystemSample) {
 	th, g := m.th, m.th.Glyph
-	left := []seg{{g.Cursor + " ", m.bold(th.Accent)}, {"procstream", m.bold(th.FG)}, {"   " + currentUser() + "@" + m.static.Hostname, m.st(th.Sub)}}
+	left := []seg{{g.Cursor + " ", m.bold(th.Accent)}, {"procstream", m.bold(th.FG)}}
+	if m.opts.Demo != nil { // made-up data must never pass for this machine
+		left = append(left, seg{"  ", draw.Style{}}, seg{" DEMO ", draw.Style{FG: th.Accent, Attr: draw.Bold | draw.Reverse}})
+	}
+	left = append(left, seg{"   " + currentUser() + "@" + m.static.Hostname, m.st(th.Sub)})
 	if l.size == Wide {
 		if m.static.Platform != "" {
 			left = append(left, m.sep(), seg{m.static.Platform, m.st(th.Muted)})

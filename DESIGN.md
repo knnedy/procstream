@@ -308,7 +308,11 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 - Options: `--interval 1s` (250ms–10s; processes every second interval; charts keep one column per
   sample), `--history 30m` (1m–2h), `--theme auto|dark|light`, `--color auto|truecolor|256|16|none`,
   `--filter TEXT`, `--sort cpu|mem|pid|name|user|threads|disk|growth`, `--tree`, `--pid 1,2`,
-  `--no-mouse`, `--no-motion`.
+  `--no-mouse`, `--no-motion`, `--demo`.
+- `--demo` plays a made-up laptop (`internal/demo`): 12 minutes of history at once, then live; a
+  cargo build runs from minute 10.7 to 16.7. The header shows a `DEMO` badge in reverse `accent`
+  and `dev@laptop`. Kill, signal and renice only pretend (killed demo processes exit), open files
+  and ports are made up: nothing reaches this machine. Needs a terminal.
 - A bad value exits 2 with one line naming what works: `--interval 50ms: use 250ms to 10s`.
 - `doctor` prints plain text for bug reports: version and machine, terminal, every system reading,
   per-process coverage (`disk I/O  156 of 327 readable; others: needs root (another user's)`),

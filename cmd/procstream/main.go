@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/knnedy/procstream/internal/collector"
+	"github.com/knnedy/procstream/internal/demo"
 	"github.com/knnedy/procstream/internal/engine"
 	"github.com/knnedy/procstream/internal/metric"
 	"github.com/knnedy/procstream/internal/theme"
@@ -42,6 +43,10 @@ func main() {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "procstream:", err)
 		fmt.Fprintln(os.Stderr, "Run procstream --help for the options.")
+		os.Exit(2)
+	}
+	if opts.Demo != nil && !(tui.IsTerminal(os.Stdin) && tui.IsTerminal(os.Stdout)) {
+		fmt.Fprintln(os.Stderr, "procstream: --demo needs a terminal")
 		os.Exit(2)
 	}
 	if tui.IsTerminal(os.Stdin) && tui.IsTerminal(os.Stdout) {
@@ -78,6 +83,8 @@ Options:
   --pid 1234,5678      show only these processes
   --no-mouse           leave the mouse to the terminal (for selecting text)
   --no-motion          numbers jump instead of easing
+  --demo               a made-up laptop with 12 minutes of history, to try rewind and
+                       every key; nothing reaches this machine's processes
 
 Piped or redirected, procstream prints one sample as text.
 `
@@ -98,6 +105,7 @@ func parseFlags(args []string) (engine.Config, tui.Options, error) {
 	fs.StringVar(&pids, "pid", "", "")
 	fs.BoolVar(&o.NoMouse, "no-mouse", false, "")
 	fs.BoolVar(&o.NoMotion, "no-motion", false, "")
+	useDemo := fs.Bool("demo", false, "")
 	var cfg engine.Config
 	if err := fs.Parse(args); err != nil {
 		return cfg, o, err
@@ -122,18 +130,30 @@ func parseFlags(args []string) (engine.Config, tui.Options, error) {
 		return cfg, o, err
 	}
 	cfg = engine.Config{SystemEvery: *interval, ProcsEvery: 2 * *interval, History: *history}
+	if *useDemo {
+		l := demo.New(time.Now().Add(-demo.Recorded))
+		o.Demo, cfg.Now = l, l.Now
+	}
 	return cfg, o, o.Check()
 }
 
 func runTUI(cfg engine.Config, opts tui.Options) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	c := collector.NewGopsutil()
+	var c collector.Collector = collector.NewGopsutil()
+	l, isDemo := opts.Demo.(*demo.Laptop)
+	if isDemo {
+		c = l
+	}
 	static, err := c.Static(ctx)
 	if err != nil {
 		return err
 	}
-	return tui.Run(ctx, engine.New(c, cfg), static, opts)
+	eng := engine.New(c, cfg)
+	if isDemo {
+		l.Prefill(ctx, eng)
+	}
+	return tui.Run(ctx, eng, static, opts)
 }
 
 func printSample() error {

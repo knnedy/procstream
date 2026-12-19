@@ -1,25 +1,25 @@
  ◆ procstream   dev@laptop                                                                    bat 62%   ● LIVE   14:27 
-  ▲ CPU   cargo (7 processes) is using 3.8 of 4 cores · 92°C · started 1m19s ago                               w  show 
+  ▲ CPU   cargo (7 processes) is using 3.6 of 4 cores · 92°C · started 1m19s ago                               w  show 
 ╭─ 1 CPU ───────────────────╮╭─ 2 MEMORY ────────────────╮╭─ 3 NETWORK ───────────────╮╭─ 4 DISK ─────────────────────╮
-│ 82%  top 99% 92°C         ││ 6.1 GiB  52%              ││ ↓1.4 MiB ↑53 KiB          ││ r19 MiB w3.7 MiB             │
-│ ▁▁▁▁▂▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ ││ ████████████████───────── ││ ▁▁▁▁▁▆▇█████████████▇█▇██ ││  ▁▁    ▁▆▇▆▇███▇█▇▇██▇████▇▇ │
+│ 84%  top 100% 92°C        ││ 6.1 GiB  52%              ││ ↓1.3 MiB ↑51 KiB          ││ r21 MiB w3.6 MiB             │
+│ ▁▁▁▁▂▆▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇▇ ││ ████████████████───────── ││ ▁▁▁▁▁▇█████▇████████████▇ ││  ▁     ▁▇▆██▇█▇█▇███▇██████▆ │
 ╰───────────────────────────╯╰───────────────────────────╯╰───────────────────────────╯╰──────────────────────────────╯
 ╭─ Processes · 80 · grouped by app ───────────────────────────────────────────────────────────────────────────────────╮
 │     PID NAME                                                                USER           MEM   CPU%▾  LAST 2 MIN  │
-│▌      ▸ rustc  3                                                            dev        1.7 GiB   295.7     ███████  │
-│   41790 cargo                                                               dev         88 MiB    42.5     ▅▅▅▅▅▅▅  │
-│   41835 build-script-build                                                  dev         24 MiB    21.4      ▄▄▄▄▄▄  │
-│   41841 cc                                                                  dev         31 MiB    14.4      ▃▃▃▃▃▃  │
-│       ▸ firefox  9 ↗                                                        dev        2.4 GiB     8.0  ▂▂▂▂▂▂▂▂▂▂  │
-│       ▸ code  16                                                            dev        900 MiB     5.8  ▂▂▂▂▂▂▂▂▂▂  │
-│   41843 ld                                                                  dev        190 MiB     4.3      ▂▂▂▂▂▂  │
-│    3749 gnome-shell                                                         dev        132 MiB     3.4  ▁▁▁▁▁▁▁▁▁▁  │
-│    2981 Xwayland                                                            dev         74 MiB     1.4              │
-│  396165 ptyxis                                                              dev        128 MiB     1.1              │
+│▌      ▸ rustc  3                                                            dev        1.7 GiB   278.3     ███████  │
+│   41790 cargo                                                               dev         88 MiB    43.0     ▅▅▅▅▅▅▅  │
+│   41835 build-script-build                                                  dev         24 MiB    22.3      ▄▄▄▄▄▄  │
+│   41841 cc                                                                  dev         31 MiB    13.3      ▃▃▃▃▃▃  │
+│       ▸ firefox  9 ↗                                                        dev        2.4 GiB     7.9  ▂▂▂▂▂▂▂▂▂▂  │
+│       ▸ code  16                                                            dev        900 MiB     5.7  ▂▂▂▂▂▂▂▂▂▂  │
+│   41843 ld                                                                  dev        190 MiB     4.5      ▂▂▂▂▂▂  │
+│    3749 gnome-shell                                                         dev        132 MiB     2.7  ▁▁▁▁▁▁▁▁▁▁  │
+│    2981 Xwayland                                                            dev         74 MiB     1.6              │
+│  396165 ptyxis                                                              dev        128 MiB     1.2              │
 │    2210 pipewire                                                            dev         18 MiB     0.8              │
 │    1571 containerd                                                          root        17 MiB     0.4              │
 │    1102 NetworkManager                                                      root        21 MiB     0.2              │
-│     305 systemd-resolved                                                    systemd    5.4 MiB     0.2              │
+│     305 systemd-resolved                                                    systemd    5.4 MiB     0.1              │
 │       1 systemd                                                             root        14 MiB     0.0              │
 │    2886 power-profiles-daemon                                               root       7.6 MiB     0.0              │
 │    2965 fwupd                                                               root        34 MiB     0.0              │
@@ -36,5 +36,5 @@
 │      70 kworker/2:2                                                         root           0 B     0.0              │
 │      71 kworker/3:2                                                         root           0 B     0.0              │
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-  HISTORY  ▕·························································▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▄▃▁▁▁▁▁▁▁▁▁▁▁▁▁▇▇▇▇▇▏ ● LIVE   
+  HISTORY  ▕·························································▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▃▁▂▁▁▁▁▁▁▁▂▁▁▁▇▇▇▇▇▏ ● LIVE   
   /  filter   ⏎  details   x  kill   s  sort   a  group   t  tree                                     ?  help  q  quit 

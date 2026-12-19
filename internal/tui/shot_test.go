@@ -91,7 +91,7 @@ func TestShot(t *testing.T) {
 	var eng *engine.Engine
 	var static collector.Static
 	if path == "fake" { // the made-up laptop, as the goldens and README use
-		eng, static = play(t, fakeLaptop())
+		_, eng, static = playDemo()
 		userName = "dev"
 	} else {
 		eng, static = replay(t, path)

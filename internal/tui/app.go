@@ -30,6 +30,16 @@ type Options struct {
 	Sort   string  // cpu, mem, pid, name, user, threads, disk or growth
 	Tree   bool    // tree view instead of grouping by app
 	PIDs   []int32 // show only these, one row each
+
+	Demo Demo // procstream --demo: the made-up laptop answers instead of this machine
+}
+
+// Demo stands in for the machine in procstream --demo, so no action reaches a real process.
+type Demo interface {
+	User() string
+	Kill(keys []collector.Key) // the demo processes exit
+	Inspect(ctx context.Context, k collector.Key) collector.Inspection
+	PortOwners(ctx context.Context, port uint32) ([]int32, bool, error)
 }
 
 var sortNames = map[string]sortCol{"cpu": byCPU, "mem": byMem, "memory": byMem, "pid": byPID, "name": byName,
@@ -146,8 +156,30 @@ func New(eng *engine.Engine, static collector.Static, updates <-chan engine.Upda
 		autoColor: opts.Color == "" || opts.Color == "auto",
 		canvas:    draw.New(0, 0), dirty: true, eases: map[string]*easer{}, tbl: newTableState(), terminate: procctl.Terminate, acts: defaultActions(), clip: systemClip, inspect: collector.Inspect, portOwners: collector.PortOwners,
 	}
+	if d := opts.Demo; d != nil {
+		m.useDemo(d)
+	}
 	m.startView()
 	return m
+}
+
+// useDemo points every action at the demo: kill, signal and renice pretend, open files and
+// ports are made up, and the user is the demo's.
+func (m *Model) useDemo(d Demo) {
+	userName = d.User()
+	m.terminate = func(_ context.Context, keys []collector.Key, _ time.Duration) []procctl.Result {
+		d.Kill(keys)
+		out := make([]procctl.Result, len(keys))
+		for i, k := range keys {
+			out[i] = procctl.Result{Key: k, Outcome: procctl.Exited}
+		}
+		return out
+	}
+	nice := map[collector.Key]int{}
+	m.acts.send = func(collector.Key, string) error { return nil }
+	m.acts.priorityOf = func(k collector.Key) (int, error) { return nice[k], nil }
+	m.acts.setPriority = func(k collector.Key, v int) error { nice[k] = v; return nil }
+	m.inspect, m.portOwners = d.Inspect, d.PortOwners
 }
 
 func (m *Model) waitUpdate() tea.Cmd {

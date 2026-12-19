@@ -17,9 +17,13 @@ func TestParseFlags(t *testing.T) {
 	if o.Sort != "mem" || !o.Tree || len(o.PIDs) != 2 || o.PIDs[1] != 34 || o.Filter != "cpu>5" || !o.NoMotion || o.Theme != "light" {
 		t.Errorf("options %+v", o)
 	}
-	cfg, _, err = parseFlags(nil)
-	if err != nil || cfg.SystemEvery != time.Second || cfg.History != 30*time.Minute {
+	cfg, o, err = parseFlags(nil)
+	if err != nil || cfg.SystemEvery != time.Second || cfg.History != 30*time.Minute || o.Demo != nil || cfg.Now != nil {
 		t.Errorf("defaults: %+v %v", cfg, err)
+	}
+	cfg, o, err = parseFlags([]string{"--demo"})
+	if err != nil || o.Demo == nil || cfg.Now == nil {
+		t.Errorf("--demo: the made-up laptop answers and keeps the clock: %v", err)
 	}
 }
 

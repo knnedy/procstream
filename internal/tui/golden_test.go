@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"flag"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/knnedy/procstream/internal/collector"
+	"github.com/knnedy/procstream/internal/demo"
 	"github.com/knnedy/procstream/internal/engine"
 	"github.com/knnedy/procstream/internal/theme"
 )
@@ -23,20 +25,33 @@ var update = flag.Bool("update", false, "rewrite the golden screens in testdata/
 
 var fake struct {
 	once   sync.Once
+	laptop *demo.Laptop
 	eng    *engine.Engine
 	static collector.Static
+}
+
+// demoT0 starts the made-up session at a fixed moment, so every screen is the same each run.
+var demoT0 = time.Date(2026, 12, 19, 14, 15, 33, 0, time.UTC)
+
+// playDemo fills an engine with the demo laptop's recorded history.
+func playDemo() (*demo.Laptop, *engine.Engine, collector.Static) {
+	l := demo.New(demoT0)
+	eng := engine.New(l, engine.Config{Now: l.Now})
+	l.Prefill(context.Background(), eng)
+	static, _ := l.Static(context.Background())
+	return l, eng, static
 }
 
 // fakeScreen renders the fake laptop at w x h in th after act, with motion off so a frame
 // never depends on the wall clock.
 func fakeScreen(t *testing.T, w, h int, th theme.Theme, act func(m *Model)) string {
 	t.Helper()
-	fake.once.Do(func() { fake.eng, fake.static = play(t, fakeLaptop()) })
+	fake.once.Do(func() { fake.laptop, fake.eng, fake.static = playDemo() })
 	local, user := time.Local, userName
 	time.Local, userName = time.UTC, "dev"
 	t.Cleanup(func() { time.Local, userName = local, user })
 	m := New(fake.eng, fake.static, nil, th, Options{NoMotion: true})
-	m.inspect = fakeInspect
+	m.inspect = fake.laptop.Inspect
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	m.View() // build rows, as the first frame does
 	if act != nil {
@@ -82,6 +97,7 @@ func TestGoldenScreens(t *testing.T) {
 		{"tree", 80, 24, func(m *Model) { press(m, "t") }},
 		{"details", 80, 24, func(m *Model) { pick(m, "cargo"); press(m, "enter") }},
 		{"open", 120, 30, func(m *Model) { pick(m, "firefox"); run(m, m.onKey(keyPress("o"))) }},
+		{"demo", 160, 48, func(m *Model) { m.useDemo(fake.laptop); m.opts.Demo = fake.laptop }},
 	}
 	for _, c := range cases {
 		name := c.name + "-" + strconv.Itoa(c.w) + "x" + strconv.Itoa(c.h)
@@ -148,4 +164,36 @@ func TestColorDepthsDegrade(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestDemoNeverTouchesThisMachine: in --demo, kill, signal and renice go to the made-up
+// laptop, so a demo PID that happens to exist here is never signalled.
+func TestDemoNeverTouchesThisMachine(t *testing.T) {
+	l, eng, static := playDemo()
+	m := New(eng, static, nil, testModel().th, Options{NoMotion: true, Demo: l})
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 48})
+	m.View()
+	pick(m, "fwupd") // root's, PID 2965: risky, so it asks for a typed yes
+	press(m, "x", "y", "e", "s")
+	run(m, m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter}))
+	pick(m, "pipewire")
+	press(m, "K")
+	run(m, m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter}))
+	press(m, "r")
+	run(m, m.onKey(tea.KeyPressMsg{Code: tea.KeyEnter}))
+	if ps, _ := l.Processes(context.Background()); slicesHasName(ps, "fwupd") {
+		t.Fatal("the demo's kill reaches the demo laptop")
+	}
+	if !strings.Contains(content(m), "DEMO") || !strings.Contains(content(m), "dev@laptop") {
+		t.Fatal("the header says it is the demo, as dev")
+	}
+}
+
+func slicesHasName(ps []collector.Proc, name string) bool {
+	for _, p := range ps {
+		if p.Name == name {
+			return true
+		}
+	}
+	return false
 }
