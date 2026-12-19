@@ -1,0 +1,85 @@
+package tui
+
+import (
+	"image/color"
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/knnedy/procstream/internal/collector"
+	"github.com/knnedy/procstream/internal/engine"
+	"github.com/knnedy/procstream/internal/theme"
+)
+
+func testModel() *Model {
+	eng := engine.New(&collector.Fake{}, engine.Config{})
+	ch, _ := eng.Subscribe(engine.Want{System: true})
+	return New(eng, collector.Static{Hostname: "void"}, ch, theme.New(theme.Dark, theme.TrueColor, true), Options{})
+}
+
+func content(m *Model) string { return ansi.Strip(m.View().Content) }
+
+func TestClassify(t *testing.T) {
+	cases := map[[2]int]Size{
+		{79, 40}: TooSmall, {120, 23}: TooSmall, {80, 24}: Compact, {119, 50}: Compact,
+		{200, 39}: Compact, {120, 40}: Wide, {160, 48}: Wide,
+	}
+	for wh, want := range cases {
+		if got := classify(wh[0], wh[1]); got != want {
+			t.Errorf("classify(%dx%d) = %v, want %v", wh[0], wh[1], got, want)
+		}
+	}
+}
+
+func TestTooSmallSaysWhatItNeeds(t *testing.T) {
+	m := testModel()
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
+	out := content(m)
+	if !strings.Contains(out, "ProcStream needs 80x24") || !strings.Contains(out, "this is 70x20") {
+		t.Fatalf("too-small screen:\n%s", out)
+	}
+	if lines := strings.Split(out, "\n"); len(lines) != 20 || ansi.StringWidth(lines[0]) != 70 {
+		t.Fatalf("frame is %d lines of %d cells, want exactly 20 of 70", len(lines), ansi.StringWidth(lines[0]))
+	}
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	if strings.Contains(content(m), "needs") {
+		t.Fatal("80x24 is big enough")
+	}
+}
+
+func TestQuitKeys(t *testing.T) {
+	for _, k := range []tea.KeyPressMsg{{Code: 'q', Text: "q"}, {Code: 'c', Mod: tea.ModCtrl}} {
+		_, cmd := testModel().Update(k)
+		if cmd == nil {
+			t.Fatalf("%s did not quit", k)
+		}
+		if _, ok := cmd().(tea.QuitMsg); !ok {
+			t.Fatalf("%s did not quit", k)
+		}
+	}
+}
+
+func TestLightBackgroundSwitchesTheme(t *testing.T) {
+	m := testModel()
+	m.Update(tea.BackgroundColorMsg{Color: color.RGBA{250, 250, 250, 255}})
+	if m.th.Mode != theme.Light {
+		t.Fatal("a light terminal background must switch to the light theme")
+	}
+	forced := testModel()
+	forced.opts.Theme, forced.autoTheme = "dark", false
+	forced.Update(tea.BackgroundColorMsg{Color: color.RGBA{250, 250, 250, 255}})
+	if forced.th.Mode != theme.Dark {
+		t.Fatal("--theme dark must win over detection")
+	}
+}
+
+func TestViewIsCachedUntilSomethingChanges(t *testing.T) {
+	m := testModel()
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	m.View()
+	m.canvas.Reset(1, 1) // if View re-rendered, the frame would now be tiny
+	if m.dirty || len(strings.Split(m.View().Content, "\n")) != 24 {
+		t.Fatal("View re-rendered with nothing changed")
+	}
+}

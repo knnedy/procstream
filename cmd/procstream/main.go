@@ -4,12 +4,15 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/signal"
 	"sort"
+	"syscall"
 	"time"
 
 	"github.com/knnedy/procstream/internal/collector"
 	"github.com/knnedy/procstream/internal/engine"
 	"github.com/knnedy/procstream/internal/metric"
+	"github.com/knnedy/procstream/internal/tui"
 	"github.com/knnedy/procstream/internal/update"
 )
 
@@ -25,11 +28,29 @@ func main() {
 			os.Exit(runUpdate(os.Args[2:]))
 		}
 	}
-	// Temporary until the TUI lands: print one sample so the binary still does something useful.
+	if tui.IsTerminal(os.Stdin) && tui.IsTerminal(os.Stdout) {
+		if err := runTUI(); err != nil {
+			fmt.Fprintln(os.Stderr, "procstream:", err)
+			os.Exit(1)
+		}
+		return
+	}
+	// Piped or redirected: print one sample as text instead of drawing a UI.
 	if err := printSample(); err != nil {
 		fmt.Fprintln(os.Stderr, "procstream:", err)
 		os.Exit(1)
 	}
+}
+
+func runTUI() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	c := collector.NewGopsutil()
+	static, err := c.Static(ctx)
+	if err != nil {
+		return err
+	}
+	return tui.Run(ctx, engine.New(c, engine.Config{}), static, tui.Options{})
 }
 
 func printSample() error {
@@ -64,7 +85,7 @@ func printSample() error {
 	for _, p := range ps.Procs[:min(8, len(ps.Procs))] {
 		fmt.Printf("%7d  %-18.18s %-10.10s %7s %8s\n", p.Key.PID, p.Name, p.User, num(p.CPU, 1), gib(metric.Of(float64(p.RSS))))
 	}
-	fmt.Printf("\n%d processes. The terminal UI is being rebuilt; this is a temporary text view.\n", len(ps.Procs))
+	fmt.Printf("\n%d processes.\n", len(ps.Procs))
 	return nil
 }
 

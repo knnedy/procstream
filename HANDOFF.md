@@ -73,8 +73,8 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 2. [x] draw primitives (ported from the prototype): area chart, downward fill, heat strip,
    stacked memory, meter, sparkline, unit formatting. Golden tests per primitive.
    Cell canvas, not per-cell lipgloss: full 160x48 frame 0.81 ms (cached SGR, 64-step ramps).
-3. app skeleton: Bubble Tea v2 model on engine.Subscribe, size classes, "needs 80x24"
-   screen, focus -> engine.SetIdle, quit.
+3. [x] app skeleton: Bubble Tea v2 model on engine.Subscribe, size classes, "needs 80x24"
+   screen, focus -> engine.SetIdle, quit. Piped output prints the text summary instead.
 4. live flight deck: header, mode rule, lanes, events row, axis, footer with own usage.
    REVIEW: VHS screenshots (80x24, 160x48) next to btop, before going on.
 5. process table: grouping (a), tree (t), sort (s/S), selection by pid+start, CPU and
@@ -92,7 +92,7 @@ One commit each; build and tests pass before every commit. Packages: internal/th
 
 ## Next
 
-1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: next is item 3 (app skeleton).
+1. Step 1 done and CI green on linux/macos/windows (draft PR #2). Step 2 in progress: next is item 4 (live flight deck, then REVIEW with the user).
 
 ## Constraints to remember
 
