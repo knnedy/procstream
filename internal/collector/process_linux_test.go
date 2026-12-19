@@ -154,3 +154,13 @@ func TestCancelledWritesDoNotCount(t *testing.T) {
 		}
 	}
 }
+
+func TestDiskstatsBytes(t *testing.T) {
+	got := parseDiskstats(" 259       0 nvme0n1 1000 5 2048 300 400 6 4096 500 0 700 800\n   7       0 loop0 1428 0 2856 10 0 0 0 0 0 20 10\nshort line\n")
+	if got["nvme0n1"] != [2]uint64{2048 * 512, 4096 * 512} || got["loop0"][0] != 2856*512 || len(got) != 2 {
+		t.Fatalf("%v", got)
+	}
+	if live, err := diskBytes(context.Background()); err != nil || len(live) == 0 {
+		t.Fatalf("this machine's /proc/diskstats: %v %v", live, err)
+	}
+}

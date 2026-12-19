@@ -90,15 +90,15 @@ func (g *Gopsutil) System(ctx context.Context) (System, error) {
 	}
 
 	s.Disks = g.disks(ctx)
-	if io, err := disk.IOCountersWithContext(ctx); err == nil {
+	if io, err := diskBytes(ctx); err == nil {
 		var r, w uint64
 		names := make([]string, 0, len(io))
 		for n := range io {
 			names = append(names, n)
 		}
 		for _, n := range wholeDisks(names) {
-			r += io[n].ReadBytes
-			w += io[n].WriteBytes
+			r += io[n][0]
+			w += io[n][1]
 		}
 		s.DiskRead, s.DiskWrite = metric.Of(float64(r)), metric.Of(float64(w))
 	} else {
