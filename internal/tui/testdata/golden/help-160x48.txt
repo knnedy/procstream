@@ -16,7 +16,7 @@
 │                     │   j k          down / up               space        tag                     cpu>50       percent of one core    │  ███   ███           │
 │                     │   g G          top / bottom            x            kill                    mem>1G       also K M G, <          │  ███   ███   ▇▇▇     │
 │                     │   ctrl+d u     half a page             K            send a signal           user:root    pid:1,2 threads>100    │  ███   ███   ███     │
-│   0%  ▅▅▆██▆▅▅▅▆▅▆▅█│   l h          open / close group      r            renice                  state:zombie name: cmd:             │  ███   ███   ███     │
+│   0%  ▅▅▆▀▀▆▅▅▅▆▅▆▅▀│   l h          open / close group      r            renice                  state:zombie name: cmd:             │  ███   ███   ███     │
 │        −2m          │   ⏎            open group or details   y            copy PID or command     svc:nginx    container:any          │  100   100    36     │
 ╰─────────────────────│   1-4          chart cpu/mem/net/disk  o            ports and open files    !term        negate a term          │── c1─── c2─── c3─────╯
 ╭─ Processes · 80 · gr│                                                                                                                 │──────────────────────╮

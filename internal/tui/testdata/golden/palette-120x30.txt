@@ -10,9 +10,9 @@
 ╰───────────────────────│  sort mem                 sort by memory                             │───────────────────────╯
 ╭─ CPU · last 1 min ────│  sort growth              steadiest memory growth first              │──────── ▕ per core ▏ ─╮
 │ 100%  · · · · ·▃▂▂▂▃▂▂│  sort pid                 sort by PID                                │   ███   ███           │
-│  50%  · · · ·▂▆███████│  sort name                sort by name                               │   ███   ███           │
-│            ▃▇█████████│  sort user                sort by user                               │   ███   ███   ▄▄▄     │
-│   0%  ▃▅▃▂▇███████████│  sort threads             sort by threads                            │   ███   ███   ███     │
+│  50%  · · · ·▂▆▀▀▀▀▀▀▀│  sort name                sort by name                               │   ███   ███           │
+│            ▃▇▀▀▀▀▀▀▀▀▀│  sort user                sort by user                               │   ███   ███   ▄▄▄     │
+│   0%  ▃▅▃▂▇▀▀▀▀▀▀▀▀▀▀▀│  sort threads             sort by threads                            │   ███   ███   ███     │
 │           −1m15s      │  sort disk                sort by disk read plus write               │   100   100    36     │
 ╰───────────────────────│  what's wrong             select the culprit                       w │─── c1─── c2─── c3─────╯
 ╭─ Processes · 80 · grou╰──────────────────────────────────────────────────────────────────────╯es ────────────────────╮

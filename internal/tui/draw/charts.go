@@ -43,6 +43,34 @@ func Area(c *Canvas, r Rect, data []float64, g theme.Glyphs, colorAt func(row, r
 	}
 }
 
+// AreaSmooth is Area with two colours a row: full cells are ▀ with the top half's colour in
+// front and the bottom half's behind. colorAt gets the height, 0 to 1.
+func AreaSmooth(c *Canvas, r Rect, data []float64, g theme.Glyphs, colorAt func(h float64) color.Color) {
+	vals, pad := tail(data, r.W)
+	h := float64(r.H)
+	for i, v := range vals {
+		if math.IsNaN(v) {
+			continue
+		}
+		for row := r.H - 1; row >= 0; row-- {
+			lv := level(v, r.H, r.H-1-row, 0.005)
+			if lv == 0 {
+				break
+			}
+			base := float64(r.H-1-row) / h // height of the cell's bottom edge
+			low := colorAt(base + 0.25/h)
+			switch {
+			case lv == 8:
+				c.Set(r.X+pad+i, r.Y+row, g.HalfTop, Style{FG: colorAt(base + 0.75/h), BG: low})
+			case lv > 4:
+				c.Set(r.X+pad+i, r.Y+row, g.Eighths[lv-1], Style{FG: colorAt(base + 0.5/h)})
+			default: // only the bottom half shows
+				c.Set(r.X+pad+i, r.Y+row, g.Eighths[lv-1], Style{FG: low})
+			}
+		}
+	}
+}
+
 // Down draws values hanging from the top of r (upload, disk write). Reverse video
 // paints the top part of a cell, so it works on any background.
 func Down(c *Canvas, r Rect, data []float64, g theme.Glyphs, col color.Color) {

@@ -42,6 +42,9 @@ hue. Amber means only rewind and timestamps of the past.
 | `ok` | #34d399 | #059669 | bright cyan | live dot, process started |
 
 - **CPU gradient**, idle to full, dark: #5eead4 → #66e4e0 → #72dbef → #7dd3fc → #fcd34d → #fb7185.
+  The CPU chart uses its colours from #72dbef up, by height, blended in OKLab with even steps
+  (under 0.03 a half row). Full cells are `▀`, two colours a row.
+  16 colours and ASCII fall back to a colour per row.
   Light: #0f8f7e → #0e8794 → #0b7aa8 → #0369a1 → #b45309 → #e11d48.
   Load stays cool (mint to sky) up to 60%, turns yellow near 80% and coral at 100%.
 - **No fills:** everything sits on the terminal's own background, so there is never a colour seam
@@ -192,10 +195,10 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 - **Enter and step:** `[` goes back one sample; `]` forward; past `now` returns to live.
   `{` `}` move one minute; `n` `N` jump to the next and previous spike; a click or drag on the chart
   or the history bar scrubs (a click on the live 2-minute chart enters rewind at that moment).
+  A held drag follows its strip even off it; the newest column or past it returns to live.
   The cursor stops at the oldest sample; `esc` returns to live (after closing an overlay).
 - **Freeze:** `p` enters rewind at the current moment, so rows stop moving while you read; the
   badge says `frozen` until time moves on. `p` again returns to live.
-  A held drag follows its strip even off it; the newest column or past it returns to live.
 - **Spikes:** found on the focused chart's metric over the whole history: runs over the usual
   level (the median) by a quarter of the way to the top, at least 15 points for CPU and memory,
   at least double and real traffic for network and disk; a 3 s dip does not split one. The cursor

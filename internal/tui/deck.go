@@ -693,9 +693,13 @@ func (m *Model) drawHero(c *draw.Canvas, r draw.Rect, s engine.SystemSample, his
 	case chartCPU:
 		m.gridlines(c, lx, body, [3]string{"100%", " 50%", "  0%"})
 		cpu := series(hist, cw, span, now, func(h engine.SystemSample) metric.Value { return h.CPU })
-		draw.Area(c, body, cpu, g, func(row, rows int) color.Color {
-			return th.CPU(0.35 + 0.65*(1-float64(row)/float64(max(rows-1, 1))))
-		})
+		if g.HalfTop == "▀" && (th.Depth == theme.TrueColor || th.Depth == theme.ANSI256) {
+			draw.AreaSmooth(c, body, cpu, g, th.CPUArea)
+		} else { // 16 colours have no in-between shades: a colour per row
+			draw.Area(c, body, cpu, g, func(row, rows int) color.Color {
+				return th.CPU(0.35 + 0.65*(1-float64(row)/float64(max(rows-1, 1))))
+			})
+		}
 	case chartMem:
 		m.gridlines(c, lx, body, [3]string{"100%", " 50%", "  0%"})
 		used := series(hist, cw, span, now, func(h engine.SystemSample) metric.Value { return share(h.MemUsed, h.MemTotal) })

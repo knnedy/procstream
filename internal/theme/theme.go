@@ -54,7 +54,8 @@ type Theme struct {
 	// SelReverse means selection is shown with reverse video (16 colours, no colour).
 	SelReverse bool
 
-	cpuLUT []color.Color // gradient precomputed in rampSteps steps
+	cpuLUT  []color.Color // gradient precomputed in rampSteps steps
+	areaLUT []color.Color // the CPU chart's own, see CPUArea
 }
 
 // rampSteps quantises gradients: invisible to the eye, and it bounds the colours a frame uses.
@@ -153,6 +154,7 @@ func New(mode Mode, depth Depth, unicode bool) Theme {
 		t.Accent, t.Mem, t.MemCache, t.Net, t.NetOut = pick(tAccent), pick(tMem), pick(tMemCache), pick(tNet), pick(tNetOut)
 		t.Disk, t.DiskOut, t.Time, t.Danger, t.OK = pick(tDisk), pick(tDiskOut), pick(tTime), pick(tDanger), pick(tOK)
 		t.cpuLUT = lut(stops)
+		t.areaLUT = evenRamp(stops[2:]...)
 		t.Panel, t.Raised = none, none
 	}
 	return t

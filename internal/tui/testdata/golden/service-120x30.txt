@@ -10,9 +10,9 @@
 ╰─────────────────────│                                                                          │─────────────────────╯
 ╭─ CPU · last 1 min ──│  1 process · 21 MiB · root                                               │────── ▕ per core ▏ ─╮
 │ 100%  · · · · ·▃▂▂▂▃│  /usr/sbin/NetworkManager --no-daemon                                    │ ███   ███           │
-│  50%  · · · ·▂▆█████│                                                                          │ ███   ███           │
-│            ▃▇███████│  Sends SIGTERM, then SIGKILL after 3 s to any still running.             │ ███   ███   ▄▄▄     │
-│   0%  ▃▅▃▂▇█████████│  Run by the NetworkManager service, which may restart it.                │ ███   ███   ███     │
+│  50%  · · · ·▂▆▀▀▀▀▀│                                                                          │ ███   ███           │
+│            ▃▇▀▀▀▀▀▀▀│  Sends SIGTERM, then SIGKILL after 3 s to any still running.             │ ███   ███   ▄▄▄     │
+│   0%  ▃▅▃▂▇▀▀▀▀▀▀▀▀▀│  Run by the NetworkManager service, which may restart it.                │ ███   ███   ███     │
 │           −1m15s    │  systemctl stop NetworkManager keeps it down.                            │ 100   100    36     │
 ╰─────────────────────│  ▲ Owned by root (1): type yes to kill.                                  │─ c1─── c2─── c3─────╯
 ╭─ Processes · 80 · gr│                                                                          │02 ──────────────────╮
