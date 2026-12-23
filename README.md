@@ -138,6 +138,10 @@ make build     # bin/procstream
 make check     # format, vet, tests, and macOS and Windows builds
 ```
 
+## Contributing
+
+Bug reports and fixes are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 MIT © 2026 [knnedy](https://github.com/knnedy). See [LICENSE](LICENSE).
