@@ -410,7 +410,7 @@ func (m *Model) drawTiles(c *draw.Canvas, y, h int, s engine.SystemSample, hist 
 			draw.Spark(c, x, ir.Y+4, sw, series(hist, sw, span, now, func(h engine.SystemSample) metric.Value { return h.CPU }), g, th.CPU)
 		case chartMem:
 			val = sizeValue(m.easeValue("mem", s.MemUsed, s.MemTotal.Or(0)/200), "")
-			facts[0] = []seg{{"of " + draw.Size(s.MemTotal), m.st(th.Muted)}}
+			facts[0] = []seg{{"of ", m.st(th.Muted)}, {draw.Size(s.MemTotal), m.st(th.FG)}}
 			if t, ok := s.SwapTotal.Get(); ok && t > 0 { // no swap configured: say so, not a fake 0%
 				facts[1] = []seg{{"swap ", m.st(th.Muted)}, {draw.Percent(share(s.SwapUsed, s.SwapTotal)), m.st(th.Sub)}}
 			} else if ok {
