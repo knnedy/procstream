@@ -222,12 +222,25 @@ func (m *Model) rewindKey(k string) bool {
 // scrub moves the cursor to the moment under the mouse, if it is over a time strip.
 func (m *Model) scrub(x, y int) bool {
 	for _, s := range m.strips {
-		if t, ok := s.hit(x, y); ok {
-			m.rewindTo(t)
+		if _, ok := s.hit(x, y); ok {
+			m.drag = s
+			m.dragTo(x)
 			return true
 		}
 	}
 	return false
+}
+
+// dragTo follows a held button along the strip it went down on, off it too; the newest
+// column or past it is now, so a drag can always return to live.
+func (m *Model) dragTo(x int) {
+	s := m.drag
+	if x >= s.x+s.w-1 {
+		m.goLive()
+		return
+	}
+	t, _ := s.hit(max(x, s.x), s.y0)
+	m.rewindTo(t)
 }
 
 // pick is the accent of selection and focus: amber while rewinding, so the past never

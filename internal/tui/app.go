@@ -132,6 +132,7 @@ type Model struct {
 	mo        moment      // what the current frame shows, resolved once per frame
 	strips    []timeStrip // where a click or drag picks a moment
 	dragging  bool        // the left button went down on a time strip
+	drag      timeStrip   // which one, so the drag may leave it
 	marks     map[rune]time.Time
 	pending   string // "m" or "'" waiting for its letter
 	note      note   // a short message in the key bar
@@ -279,7 +280,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.moveSel(3)
 		}
 	case tea.MouseMotionMsg:
-		if msg.Button == tea.MouseLeft && m.dragging && m.scrub(msg.X, msg.Y) {
+		if msg.Button == tea.MouseLeft && m.dragging {
+			m.dragTo(msg.X)
 			return m, nil
 		}
 	case tea.MouseReleaseMsg:

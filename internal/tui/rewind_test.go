@@ -127,6 +127,20 @@ func TestClickingTheHistoryBarScrubs(t *testing.T) {
 	if d := t0.Add(300 * time.Second).Sub(m.rw.at); d < 100*time.Second || d > 140*time.Second {
 		t.Fatalf("dragging scrubs further back: %v", d)
 	}
+	m.Update(tea.MouseMotionMsg{Button: tea.MouseLeft, X: bar.x + bar.w + 5, Y: bar.y0 - 3})
+	if m.rw.on {
+		t.Fatal("dragging to the newest end, even past it and off the bar, returns to live")
+	}
+	m.Update(tea.MouseMotionMsg{Button: tea.MouseLeft, X: x, Y: bar.y0 + 1})
+	if !m.rw.on {
+		t.Fatal("still held: dragging back off the bar rewinds again")
+	}
+	m.Update(tea.MouseReleaseMsg{Button: tea.MouseLeft, X: x, Y: bar.y0})
+	m.rw.on = false
+	m.Update(tea.MouseMotionMsg{Button: tea.MouseLeft, X: x, Y: bar.y0})
+	if m.rw.on {
+		t.Fatal("after release, motion does nothing")
+	}
 }
 
 func cpuSamples(vals ...float64) []engine.SystemSample {

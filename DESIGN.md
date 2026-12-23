@@ -195,6 +195,7 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   The cursor stops at the oldest sample; `esc` returns to live (after closing an overlay).
 - **Freeze:** `p` enters rewind at the current moment, so rows stop moving while you read; the
   badge says `frozen` until time moves on. `p` again returns to live.
+  A held drag follows its strip even off it; the newest column or past it returns to live.
 - **Spikes:** found on the focused chart's metric over the whole history: runs over the usual
   level (the median) by a quarter of the way to the top, at least 15 points for CPU and memory,
   at least double and real traffic for network and disk; a 3 s dip does not split one. The cursor
