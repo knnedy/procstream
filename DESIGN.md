@@ -286,6 +286,35 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   `pid 1234,5678`, `go 14:20` / `go -5m` (rewind, "history starts at …" when too early),
   `filter …`, and `sort mem` and the other columns. Enter on one missing its argument waits for it.
   `tab` completes, `↑` `↓` or `ctrl+n` `ctrl+p` choose, `esc` or backspace on empty closes.
+- **Slowdowns (`i`):** everything that slowed this machine in the history kept, newest first.
+
+  ```
+  ╭─ Slowdowns · last 30 min ────────────────────────────────────── 5 found ─╮
+  │                                                                          │
+  │   STARTED   LASTED         WHAT  WORST       MAINLY                      │
+  │ ▌ 14:26:14  1m18s  ● now   CPU   97%         cargo · 3.6 of 4 cores      │
+  │   14:21:40  42s            DISK  118 MiB/s   rsync · writing 96 MiB/s    │
+  │   14:15:02  3m10s          MEM   93%         firefox · grew 900 MiB      │
+  │   14:09:31  25s            CPU   88%         spread over many processes  │
+  │   14:02:55  1m05s          HOT   94°C        chrome · 2.1 of 4 cores     │
+  │                                                                          │
+  │ enter  rewind there    j k  choose    esc  close                         │
+  ╰──────────────────────────────────────────────────────────────────────────╯
+  ```
+
+  - The rules are the what's wrong line's own, over its 10 s average, so both always agree: CPU
+    from 75% until under 60%, memory from 90% (or swap from 50%), disk from 50 MiB/s, CPU from
+    90 °C. Runs of one kind under 10 s apart are one. Shorter bursts stay with `n` `N`. No battery.
+  - Heat during a CPU slowdown is not a second row. A gap (suspend) ends a run.
+  - WORST is the highest 10 s average. MAINLY is the app that used most over the whole run, not at
+    one instant; when no app stands out it says `spread over many processes`, and for disk on
+    Windows, or when most traffic is hidden, `not visible to this user`. It never guesses.
+  - Still going: `● now` in `time`. Started before the history kept: `before 13:58`.
+  - `enter` or a click rewinds to its worst moment plus 2 s, as `n` does, and selects the app.
+    `j` `k` choose, `esc` or `i` closes.
+  - Read once when opened, so rows never move while choosing; nothing is computed while closed.
+  - Empty: `nothing slowed this machine in the last 12 min`, with the history really kept so far.
+  - Frame in `accent`; the tag in its metric's hue, WORST in bold, the rest `sub`. Fits 80x24.
 - **Help (`?`):** every key in groups (Move, View, Act, Rewind, Filter, Mouse, Anywhere), packed
   into up to three balanced columns (two at 80 wide, scrolling with `j` `k` when it does not fit),
   framed in `accent` and sized to its content. The group for the current mode is lit `accent` with
@@ -318,6 +347,15 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   cargo build runs from minute 10.7 to 16.7. The header shows a `DEMO` badge in reverse `accent`
   and `dev@laptop`. Kill, signal and renice only pretend (killed demo processes exit), open files
   and ports are made up: nothing reaches this machine. Needs a terminal.
+- **Remembered settings:** one small file, `procstream/settings.json` in the user's config folder
+  (`~/.config` on Linux, `~/Library/Application Support` on macOS, `%AppData%` on Windows).
+  - Choices made with keys are kept on quit: the sort and its direction, grouping or tree, the chart.
+  - Options are kept only when asked: `procstream --theme light --interval 2s --save` starts that way
+    from then on. That covers interval, history, theme, color, no-mouse and no-motion.
+  - An option typed now always beats a saved one, for that run only. `--reset` forgets everything.
+  - Never saved: filters, `--pid`, process names, marks or history. `--demo` and piped output neither
+    read nor write it.
+  - A damaged file or value is skipped with a note naming it; ProcStream still starts.
 - A bad value exits 2 with one line naming what works: `--interval 50ms: use 250ms to 10s`.
 - `doctor` prints plain text for bug reports: version and machine, terminal, every system reading,
   per-process coverage (`disk I/O  156 of 327 readable; others: needs root (another user's)`),
@@ -346,6 +384,7 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 | `p` | freeze |
 | `m` `'` | mark / jump to mark |
 | `c` | compare cursor with now |
+| `i` | slowdowns: what slowed this machine, and when |
 | `esc` | close, clear filter, back to live |
 | `:` | command palette |
 | `?` | help |
