@@ -352,11 +352,13 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   (`~/.config` on Linux, `~/Library/Application Support` on macOS, `%AppData%` on Windows).
   - Choices made with keys are kept on quit: the sort and its direction, grouping or tree, the chart.
   - Options are kept only when asked: `procstream --theme light --interval 2s --save` starts that way
-    from then on. That covers interval, history, theme, color, no-mouse and no-motion.
-  - An option typed now always beats a saved one, for that run only. `--reset` forgets everything.
+    from then on. That covers every option but `--filter`, `--pid` and `--demo`, which refuse it.
+  - An option typed now always beats a saved one, for that run only (`--no-mouse=false`
+    turns one off). `--reset` forgets everything and exits.
   - Never saved: filters, `--pid`, process names, marks or history. `--demo` and piped output neither
     read nor write it.
-  - A damaged file or value is skipped with a note naming it; ProcStream still starts.
+  - A bad value is skipped with a note naming it; a damaged file is left as it is until `--reset`.
+    ProcStream still starts. Under sudo with the user's own home, nothing is written.
 - A bad value exits 2 with one line naming what works: `--interval 50ms: use 250ms to 10s`.
 - `doctor` prints plain text for bug reports: version and machine, terminal, every system reading,
   per-process coverage (`disk I/O  156 of 327 readable; others: needs root (another user's)`),

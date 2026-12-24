@@ -4,14 +4,17 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/knnedy/procstream/internal/collector"
 	"github.com/knnedy/procstream/internal/engine"
 	"github.com/knnedy/procstream/internal/metric"
+	"github.com/knnedy/procstream/internal/settings"
 	"github.com/knnedy/procstream/internal/theme"
 	"github.com/knnedy/procstream/internal/tui"
 )
@@ -67,6 +70,12 @@ func doctor(w io.Writer, c collector.Collector) int {
 	}
 	uni := theme.UnicodeLocale(os.Getenv)
 	r.line(uni, "unicode", map[bool]string{true: "box drawing and blocks", false: "ASCII only: the locale is not UTF-8"}[uni])
+
+	if saved, err := settings.Default().Load(); err != nil {
+		r.line(false, "settings", err.Error())
+	} else {
+		r.note("settings", describe(saved))
+	}
 
 	e := engine.New(c, engine.Config{})
 	if _, err := e.SampleSystem(ctx); err != nil {
@@ -182,4 +191,16 @@ func or(s, def string) string {
 		return def
 	}
 	return s
+}
+
+// describe lists the remembered settings, in a fixed order.
+func describe(saved map[string]string) string {
+	if len(saved) == 0 {
+		return "none remembered"
+	}
+	var out []string
+	for _, k := range slices.Sorted(maps.Keys(saved)) {
+		out = append(out, k+" "+saved[k])
+	}
+	return "remembered: " + strings.Join(out, ", ")
 }

@@ -263,6 +263,9 @@ func (m *Model) showPIDs(pids []int32) {
 	t := &m.tbl
 	t.v.filter, t.v.group, t.v.tree, t.viewMoved = "pid:"+strings.Join(ss, ","), false, false, true
 	t.sel, t.picked = "", false // the first match gets selected
+	if m.startedWith != nil {
+		m.startedWith["list"] = "all" // looking up a PID is not a choice of view to remember
+	}
 }
 
 func (m *Model) pidCommand(arg string) tea.Cmd {

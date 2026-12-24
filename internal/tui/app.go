@@ -31,6 +31,10 @@ type Options struct {
 	Tree   bool    // tree view instead of grouping by app
 	PIDs   []int32 // show only these, one row each
 
+	View   map[string]string       // remembered sort, order, list and chart; the options above win
+	OnQuit func(map[string]string) // gets the view choices changed since the start, if any
+	Note   string                  // a warning to show first
+
 	Demo Demo // procstream --demo: the made-up laptop answers instead of this machine
 }
 
@@ -65,12 +69,17 @@ func (o Options) Check() error {
 // startView applies the options that shape the list.
 func (m *Model) startView() {
 	o, t := m.opts, &m.tbl
+	m.useView(o.View)
 	if s, ok := sortNames[strings.ToLower(o.Sort)]; ok {
 		t.v.sort, t.v.desc = s, s.descByDefault()
 	}
-	t.v.filter, t.v.tree = o.Filter, o.Tree
+	t.v.filter, t.v.tree = o.Filter, t.v.tree || o.Tree
 	if len(o.PIDs) > 0 {
 		m.showPIDs(o.PIDs)
+	}
+	m.startedWith = m.viewNow()
+	if o.Note != "" {
+		m.sayBad(o.Note)
 	}
 }
 
@@ -117,7 +126,8 @@ type Model struct {
 	animating bool              // the last frame had a value still moving
 	framing   bool              // a frame tick is pending
 
-	tbl tableState
+	tbl         tableState
+	startedWith map[string]string // the view at the start, to tell what the user changed
 
 	termBg         color.Color // the background the terminal reported, nil until it does
 	diag           diagState   // the what's wrong line
@@ -585,7 +595,11 @@ func Run(ctx context.Context, eng *engine.Engine, static collector.Static, opts 
 	if !(opts.Color == "" || opts.Color == "auto") {
 		progOpts = append(progOpts, tea.WithColorProfile(profileOf(th.Depth)))
 	}
-	_, err = tea.NewProgram(New(eng, static, updates, th, opts), progOpts...).Run()
+	m := New(eng, static, updates, th, opts)
+	_, err = tea.NewProgram(m, progOpts...).Run()
+	if ch := m.viewChanges(); opts.OnQuit != nil && len(ch) > 0 {
+		opts.OnQuit(ch)
+	}
 	if err == tea.ErrProgramKilled && ctx.Err() != nil {
 		return nil
 	}

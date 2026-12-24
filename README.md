@@ -71,6 +71,7 @@ Press `?` for every key and `:` for the command palette. The ones to start with:
 | `[` `]` `{` `}` | step back and on a sample or a minute; `N` `n` previous and next spike |
 | `p` | freeze now, to look closely |
 | `x` / `K` / `r` | kill, send a signal, change priority (asks first; root's needs a typed `yes`) |
+| `i` | what slowed this machine, when, and which app did it |
 | `o` | open files, ports and connections |
 | `y` | copy the PID or command |
 | `f` | follow a process, pinned on top |
@@ -92,8 +93,13 @@ no special font.
 --pid 1234,5678      show only these processes
 --no-mouse           leave the mouse to the terminal
 --no-motion          numbers jump instead of easing
+--save               keep the options given with it for next time
+--reset              forget every remembered setting
 --demo               the made-up laptop
 ```
+
+ProcStream remembers the sort, grouping, tree and chart you choose with keys. Other options last for
+one run unless you add `--save`: `procstream --theme light --save`. Filters are never remembered.
 
 Piped (`procstream | less`), it prints one sample as text.
 
