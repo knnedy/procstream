@@ -437,7 +437,7 @@ func (m *Model) tableTitle(l layout, shown, total int) ([]seg, []seg) {
 	switch {
 	case t.filtering:
 		hint = append(m.key("enter", "keep"), append([]seg{m.sep()}, m.key("esc", "clear")...)...)
-	case l.size == Wide:
+	default:
 		hint = m.key("/", "filter")
 	}
 	return segs, hint

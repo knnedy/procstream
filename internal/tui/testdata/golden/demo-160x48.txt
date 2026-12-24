@@ -45,4 +45,4 @@
 │      64 kworker/0:1            root        1       0 B     0.0        -                [kworker/0:1]   ││   x  kill   r  renice   K  signal   t  tree        │
 ╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯╰────────────────────────────────────────────────────╯
   HISTORY  ▕·················································································▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▃▃▁▁▂▁▁▁▁▁▁▁▁▁▁▁▂▁▁▁▁▇▇▇▇▇▇▇▏ ● LIVE   
-  1-4  chart   /  filter   x  kill   o  open files   [  rewind   p  freeze   s  sort   a  group   t  tree   ⏎  open group                      ?  help  q  quit 
+  ⏎  open group   s  sort   o  open files   [  rewind   i  slowdowns   :  all commands                                                         ?  help  q  quit 

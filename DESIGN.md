@@ -99,7 +99,8 @@ No Nerd Font required. All glyphs are standard Unicode that ships with every com
 2. **What's wrong line (1 row, only when something is):** amber tag (`▲ CPU`, `▲ MEM`, `▲ DISK`,
    `▲ SWAP`) and one sentence naming the cause, e.g. "cargo (7 processes) is using 3.7 of 4 cores".
    `w` (or a click on the line) selects the culprit. When all is well the row reads "all quiet" in
-   `muted`, with the busiest app. A family is a process and its descendants, stopping below shells,
+   `muted`, with the busiest app and, when live, how many slowdowns the history holds ("2 slowdowns
+   in the last 30 min", the count amber; recounted every 30 s and when trouble ends). A family is a process and its descendants, stopping below shells,
    terminals and desktops, and never crossing users. Thresholds (10 s average, on/off so it never
    flickers): CPU 75/60%, memory 90/85% (95% outranks CPU), swap 50/40%, disk 50/30 MiB/s,
    CPU temperature 90/85 °C. The disk line names who when one app is at least 30% of the I/O
@@ -286,6 +287,10 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   `pid 1234,5678`, `go 14:20` / `go -5m` (rewind, "history starts at …" when too early),
   `filter …`, and `sort mem` and the other columns. Enter on one missing its argument waits for it.
   `tab` completes, `↑` `↓` or `ctrl+n` `ctrl+p` choose, `esc` or backspace on empty closes.
+- **Key bar:** only keys the screen does not show elsewhere, most useful first, eight at most with
+  `? help` and `q quit`. Wide: open group, sort, open files, rewind, slowdowns, all commands. Compact:
+  details, kill, rewind, slowdowns, all commands. The last ones fall off when narrow; ProcStream's own
+  usage shows only when every key fits. The process panel always shows `/ filter`.
 - **Slowdowns (`i`):** everything that slowed this machine in the history kept, newest first.
 
   ```

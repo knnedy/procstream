@@ -12,6 +12,7 @@ import (
 )
 
 const (
+	slowEvery  = 30 * time.Second // how often a calm screen recounts the slowdowns
 	slowMerge  = 15 * time.Second // averaging widens a 10 s lull to this: closer runs are one
 	slowSnaps  = 20               // process snapshots read per slowdown, spread over it
 	slowMainly = 0.3              // an app is named when it did at least this share of the work
@@ -209,6 +210,29 @@ func (m *Model) blame(d *slowdown, all []engine.SystemSample) {
 	default:
 		say("spread over many processes")
 	}
+}
+
+// slowSeen is the last count of slowdowns, for the calm line.
+type slowSeen struct {
+	at   time.Time
+	n    int
+	kept time.Duration // the history it covers
+}
+
+// slowCount is how many slowdowns the history holds, recounted every slowEvery at most.
+func (m *Model) slowCount(now time.Time) (int, time.Duration) {
+	c := &m.slowSeen
+	if m.mo.rewind {
+		return 0, 0
+	}
+	if d := now.Sub(c.at); c.at.IsZero() || d < 0 || d >= slowEvery {
+		all := m.eng.SystemHistory(now.Add(-m.historySpan()), now)
+		*c = slowSeen{at: now, n: len(findSlowdowns(all))}
+		if len(all) > 0 {
+			c.kept = now.Sub(all[0].At).Round(time.Minute)
+		}
+	}
+	return c.n, c.kept
 }
 
 // openSlowdowns reads the whole history once and opens the list.

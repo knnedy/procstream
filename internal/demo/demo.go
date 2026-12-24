@@ -1,5 +1,5 @@
 // Package demo is a made-up laptop for procstream --demo, screenshots and golden tests:
-// a quiet session, then a cargo build. Nothing here reads or touches the real machine.
+// a quiet session with one backup, then a cargo build. Nothing here reads or touches the real machine.
 package demo
 
 import (
@@ -20,6 +20,7 @@ const Recorded = 720 * time.Second
 const (
 	cores                = 4
 	buildStart, buildEnd = 640, 1000 // seconds into the session
+	copyStart, copyEnd   = 200, 245  // a backup keeps the disk busy
 	mib, gib             = float64(1 << 20), float64(1 << 30)
 )
 
@@ -77,6 +78,7 @@ func New(t0 time.Time) *Laptop {
 		{41841, 41835, "cc", "dev", 1000, 31, 1, 0, 14.8, buildStart + 10, buildEnd - 60, "cc -O3 -c crypto/fipsmodule/bcm.c"},
 		{41843, 41790, "ld", "dev", 1000, 190, 1, 0, 4.3, buildStart + 12, buildEnd, "ld -o target/release/deps/libring.so"},
 		{30001, 3749, "chrome", "dev", 1000, 1400, 30, 6, 6, -1, buildStart - 2, "/opt/google/chrome/chrome --type=renderer"},
+		{38112, 3749, "rsync", "dev", 1000, 46, 1, 14, 14, copyStart, copyEnd, "rsync -a /home/dev/ /media/dev/backup/"},
 	}
 	ffRSS, ffThr := []float64{610, 240, 180, 120, 90, 70, 50, 30, 20}, []int32{80, 20, 12, 10, 8, 6, 5, 4, 3}
 	for i := range 9 {
@@ -197,6 +199,10 @@ func (l *Laptop) System(context.Context) (collector.System, error) {
 	l.tx += ((8+6*r())*1024 + up*40*1024) * dt
 	l.rd += ((0.2+0.4*r())*mib + up*(18+10*r())*mib) * dt
 	l.wr += ((0.1+0.2*r())*mib + up*(2.5+r())*mib) * dt
+	if s >= copyStart && s < copyEnd {
+		l.rd += 41 * mib * dt
+		l.wr += 40 * mib * dt
+	}
 	used := 5.2*gib + up*0.9*gib
 	return collector.System{
 		At: at, CPU: all, Cores: cs,
@@ -237,6 +243,10 @@ func (l *Laptop) Processes(context.Context) ([]collector.Proc, error) {
 		if !l.alive(p, s) {
 			continue
 		}
+		r := r
+		if p.name == "rsync" { // steady, so it never shifts the others' made-up numbers
+			r = func() float64 { return 0.5 }
+		}
 		pct := p.idle + (p.busy-p.idle)*up
 		if p.pid == 3749 && s >= 360 && s < 375 {
 			pct = 110 // the gnome-shell burst
@@ -271,7 +281,10 @@ func (l *Laptop) Processes(context.Context) ([]collector.Proc, error) {
 			na := metric.Unavailable("needs root (another user's)")
 			pr.DiskRead, pr.DiskWrite = na, na
 		} else {
-			w := map[string]float64{"firefox": 0.3, "code": 0.1}[p.name]
+			w := map[string]float64{"firefox": 0.3, "code": 0.1, "rsync": 38}[p.name]
+			if p.name == "rsync" {
+				l.read[p.pid] += 39 * mib * dt
+			}
 			if busy {
 				w += map[string]float64{"rustc": 6, "ld": 9, "cargo": 1.5, "build-script-build": 0.5}[p.name] * up
 				if p.name == "rustc" || p.name == "ld" {

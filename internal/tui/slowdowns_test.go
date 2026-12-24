@@ -147,6 +147,7 @@ func TestSlowdownsScrollAndEmpty(t *testing.T) {
 	m := slowModel(t, 80, 24)
 	press(m, "i")
 	one := m.slow.list[0]
+	m.slow.list = m.slow.list[:1]
 	for range 39 {
 		m.slow.list = append(m.slow.list, one)
 	}

@@ -35,6 +35,7 @@ internal/
     draw/             the cell canvas, charts and panels
   theme/              every colour and glyph
   procctl/            kill, signals and priority
+  settings/           the remembered settings file
   metric/             a number, or the reason there isn't one
   demo/               the made-up laptop behind --demo and the golden screens
   update/             procstream update

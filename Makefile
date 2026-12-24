@@ -40,6 +40,7 @@ shots: build
 	vhs scripts/vhs/compact.tape
 	vhs scripts/vhs/light.tape
 	vhs scripts/vhs/readme.tape
+	vhs scripts/vhs/slowdowns.tape
 
 # Put the binary on your PATH, replacing /usr/local/bin/procstream (asks for your password).
 install: build

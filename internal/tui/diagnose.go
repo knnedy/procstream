@@ -265,6 +265,13 @@ func (m *Model) diagnose(s engine.SystemSample, hist []engine.SystemSample, proc
 	if f := top(fams, func(f *family) float64 { return f.cpu }); f != nil && f.cpu >= 1 {
 		quiet = append(quiet, seg{dot + "busiest: " + f.root.Name + fmt.Sprintf(" at %.1f of %.0f cores", f.cpu/100, cores), muted})
 	}
+	if n, kept := m.slowCount(now); n > 0 {
+		what := " slowdowns"
+		if n == 1 {
+			what = " slowdown"
+		}
+		quiet = append(quiet, seg{dot, muted}, seg{fmt.Sprintf("%d%s", n, what), m.st(th.Time)}, seg{" in the last " + span(kept), muted})
+	}
 	return "", quiet
 }
 
@@ -292,6 +299,9 @@ func (m *Model) drawDiagnosis(c *draw.Canvas, y int, s engine.SystemSample, hist
 		if m.mo.rewind {
 			keep.culprit = m.diag.culprit // w selects what the cursor's moment blames
 			m.diag = keep
+		}
+		if tag != "" && !m.mo.rewind {
+			m.slowSeen = slowSeen{} // recount as soon as the trouble is over
 		}
 		m.diagMemo = diagMemo{key, tag, text, m.diag.culprit, true}
 	}

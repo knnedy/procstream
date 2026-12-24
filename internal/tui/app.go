@@ -148,6 +148,7 @@ type Model struct {
 	note      note       // a short message in the key bar
 	comparing bool       // the compare overlay is open
 	slow      *slowState // the open slowdown list
+	slowSeen  slowSeen
 
 	tags       map[collector.Key]bool // processes tagged with space for one kill
 	kill       *killState             // the open kill confirmation

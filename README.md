@@ -19,6 +19,13 @@ moment with now, `esc` to go back to live.
 
 ![Rewinding to a spike and comparing it with now](docs/img/rewind.gif)
 
+## What slowed it down
+
+Press `i` for a list of everything that slowed the machine in the history kept, with the app mainly
+behind it. `enter` rewinds to that moment.
+
+![The slowdown list](docs/img/slowdowns.png)
+
 ## What it shows
 
 - **CPU, memory, network and disk** as big numbers with history, plus a bar per core and the

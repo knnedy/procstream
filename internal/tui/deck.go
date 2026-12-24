@@ -904,13 +904,14 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	if th.Glyph.Unicode {
 		enter = "⏎"
 	}
-	pairs := [][2]string{{"/", "filter"}, {enter, "details"}, {"x", "kill"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}}
+	// Only keys the screen does not show elsewhere; the last ones fall off when it is narrow.
+	pairs := [][2]string{{enter, "details"}, {"x", "kill"}, {"[", "rewind"}, {"i", "slowdowns"}, {":", "all commands"}}
 	if m.detailsOpen && l.size != Wide {
 		pairs = [][2]string{{"esc", "close"}, {"j", "next"}, {"k", "previous"}}
 	}
 	var right []seg
 	if l.size == Wide {
-		pairs = [][2]string{{"1-4", "chart"}, {"/", "filter"}, {"x", "kill"}, {"o", "open files"}, {"[", "rewind"}, {"p", "freeze"}, {"s", "sort"}, {"a", "group"}, {"t", "tree"}, {enter, "open group"}}
+		pairs = [][2]string{{enter, "open group"}, {"s", "sort"}, {"o", "open files"}, {"[", "rewind"}, {"i", "slowdowns"}, {":", "all commands"}}
 		if u := m.eng.Self(); u.RSS.OK() { // nothing until the first scan finds us
 			right = []seg{{"procstream " + or(u.CPU, draw.CorePercent) + " " + th.Glyph.Dot + " " + or(u.RSS, draw.Size), m.st(th.Muted)}}
 		}
@@ -948,7 +949,14 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 	// Help and quit are pinned to the right, so they never fall off a narrow screen.
 	quitW := draw.KeycapWidth("q", "quit")
 	helpW := draw.KeycapWidth("?", "help")
+	need := 1 + helpW + 1 + quitW + 2 // the keys come first; our own usage takes what is left
+	for _, p := range pairs {
+		need += draw.KeycapWidth(p[0], p[1]) + 3
+	}
 	rw := width(right...)
+	if rw+need+4 > m.w {
+		rw = 0
+	}
 	if rw > 0 {
 		m.line(c, m.w-1-rw, y, rw, right...)
 		rw += 3
