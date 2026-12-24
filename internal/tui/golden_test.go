@@ -98,6 +98,8 @@ func TestGoldenScreens(t *testing.T) {
 		{"tree", 80, 24, func(m *Model) { press(m, "t") }},
 		{"details", 80, 24, func(m *Model) { pick(m, "cargo"); press(m, "enter") }},
 		{"open", 120, 30, func(m *Model) { pick(m, "firefox"); run(m, m.onKey(keyPress("o"))) }},
+		{"slowdowns", 160, 48, func(m *Model) { press(m, "i") }},
+		{"slowdowns", 80, 24, func(m *Model) { press(m, "i") }},
 		{"demo", 160, 48, func(m *Model) { m.useDemo(fake.laptop); m.opts.Demo = fake.laptop }},
 	}
 	for _, c := range cases {

@@ -213,7 +213,7 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 	m.drawKeys(c, l)
 	// a motion frame may redraw just the eased parts when nothing covers or dims them
 	m.redraw.ok = m.help == nil && m.palette == nil && m.kill == nil && m.action == nil && m.copy == nil &&
-		m.insp == nil && !m.comparing && !(m.detailsOpen && l.size != Wide) && !m.mo.rewind
+		m.insp == nil && m.slow == nil && !m.comparing && !(m.detailsOpen && l.size != Wide) && !m.mo.rewind
 	m.redraw.wide = l.size == Wide
 	if m.help != nil {
 		m.drawHelp(c)
@@ -227,6 +227,8 @@ func (m *Model) drawDeck(c *draw.Canvas) {
 		m.drawCopy(c)
 	} else if m.insp != nil {
 		m.drawInspect(c)
+	} else if m.slow != nil {
+		m.drawSlowdowns(c)
 	} else if m.comparing {
 		m.drawCompare(c)
 	} else if m.detailsOpen && l.size != Wide { // compact: details over the dimmed screen; keys stay lit
@@ -928,7 +930,7 @@ func (m *Model) drawKeys(c *draw.Canvas, l layout) {
 		pairs = [][2]string{{"esc", "close"}}
 	case m.palette != nil:
 		pairs = [][2]string{{m.enterKey(), "run"}, {"tab", "complete"}, {or2Glyph(m.th.Glyph.Unicode, "↑ ↓", "up dn"), "choose"}, {"esc", "close"}}
-	case m.kill != nil || m.action != nil || m.copy != nil || m.insp != nil:
+	case m.kill != nil || m.action != nil || m.copy != nil || m.insp != nil || m.slow != nil:
 		pairs = nil // the overlay shows its own keys
 	case m.comparing:
 		pairs = [][2]string{{"esc", "close"}}

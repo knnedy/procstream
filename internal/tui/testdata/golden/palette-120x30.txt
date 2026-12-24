@@ -15,8 +15,8 @@
 │   0%  ▃▅▃▂▇▀▀▀▀▀▀▀▀▀▀▀│  sort threads             sort by threads                            │   ███   ███   ███     │
 │           −1m15s      │  sort disk                sort by disk read plus write               │   100   100    36     │
 ╰───────────────────────│  what's wrong             select the culprit                       w │─── c1─── c2─── c3─────╯
-╭─ Processes · 80 · grou╰──────────────────────────────────────────────────────────────────────╯es ────────────────────╮
-│     PID NAME                     USER           MEM   CPU%▾  LAST 2 MIN  ││                                          │
+╭─ Processes · 80 · grou│  slowdowns                what slowed this machine, and when       i │es ────────────────────╮
+│     PID NAME          ╰──────────────────────────────────────────────────────────────────────╯                       │
 │▌      ▸ rustc  3                 dev        1.7 GiB   278.3  ██████████  ││  rustc                                   │
 │   41790 cargo                    dev         88 MiB    43.0  ▅▅▅▅▅▅▅▅▅▅  ││  rustc --crate-name procstream --editi…  │
 │   41835 build-script-build       dev         24 MiB    22.3  ▄▄▄▄▄▄▄▄▄▄  ││  CPU  278%       2.8 cores               │

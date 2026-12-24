@@ -27,8 +27,8 @@
 │   41841 cc          │   t            tree                    p            freeze now                                                  │                      │
 │       ▸ firefox  9  │   w            select what's wrong     m '          mark / jump to a mark  Anywhere                             │████████████████████  │
 │       ▸ code  16    │   f            follow, pinned on top   c            compare with now        esc          close, clear, back     │                      │
-│   41843 ld          │                                        esc          back to live            :            commands: port, go, p… │ory                   │
-│    3749 gnome-shell │                                                                             ?            this help              │████████████████████  │
+│   41843 ld          │                                        i            list slowdowns          :            commands: port, go, p… │ory                   │
+│    3749 gnome-shell │                                        esc          back to live            ?            this help              │████████████████████  │
 │    2981 Xwayland    │                                                                             q            quit                   │                      │
 │  396165 ptyxis      │                                                                                                                 │                      │
 │    2210 pipewire    ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯                      │

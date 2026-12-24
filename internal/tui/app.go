@@ -134,9 +134,10 @@ type Model struct {
 	dragging  bool        // the left button went down on a time strip
 	drag      timeStrip   // which one, so the drag may leave it
 	marks     map[rune]time.Time
-	pending   string // "m" or "'" waiting for its letter
-	note      note   // a short message in the key bar
-	comparing bool   // the compare overlay is open
+	pending   string     // "m" or "'" waiting for its letter
+	note      note       // a short message in the key bar
+	comparing bool       // the compare overlay is open
+	slow      *slowState // the open slowdown list
 
 	tags       map[collector.Key]bool // processes tagged with space for one kill
 	kill       *killState             // the open kill confirmation
@@ -273,6 +274,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		return m, m.onKey(msg)
 	case tea.MouseWheelMsg:
+		if m.slow != nil {
+			m.slow.move(map[tea.MouseButton]int{tea.MouseWheelUp: -1, tea.MouseWheelDown: 1}[msg.Button])
+			m.dirty = true
+			return m, nil
+		}
 		switch msg.Button {
 		case tea.MouseWheelUp:
 			m.moveSel(-3)
@@ -287,6 +293,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseReleaseMsg:
 		m.dragging = false
 	case tea.MouseClickMsg:
+		if m.slow != nil {
+			if msg.Button == tea.MouseLeft {
+				m.slowClick(msg.X, msg.Y)
+			}
+			return m, nil
+		}
 		if msg.Button == tea.MouseLeft && m.scrub(msg.X, msg.Y) {
 			m.dragging = true // keep scrubbing while the button is held
 			return m, nil
@@ -355,6 +367,10 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		m.inspKey(k)
 		return nil
 	}
+	if m.slow != nil {
+		m.slowKey(k)
+		return nil
+	}
 	if k.String() == "?" {
 		m.help = &helpState{}
 		return nil
@@ -383,6 +399,8 @@ func (m *Model) onKey(k tea.KeyPressMsg) tea.Cmd {
 		return tea.Quit
 	case "w":
 		m.selectCulprit()
+	case "i":
+		m.openSlowdowns()
 	case "f":
 		m.toggleFollow()
 	case "y":

@@ -314,8 +314,11 @@ func (m *Model) drawDiagnosis(c *draw.Canvas, y int, s engine.SystemSample, hist
 }
 
 // selectCulprit moves the selection to the row holding the line's culprit.
-func (m *Model) selectCulprit() {
-	k, t := m.diag.culprit, &m.tbl
+func (m *Model) selectCulprit() { m.selectKey(m.diag.culprit) }
+
+// selectKey selects a process's own row, or the closed group holding it.
+func (m *Model) selectKey(k collector.Key) {
+	t := &m.tbl
 	if k == (collector.Key{}) {
 		return
 	}

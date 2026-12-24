@@ -36,6 +36,7 @@ func (m *Model) helpGroups() []helpGroup {
 		{title: "Rewind", now: m.mo.rewind, keys: [][2]string{
 			{"[ ]", "one sample back / on"}, {"{ }", "one minute back / on"}, {"n N", "next / previous spike"},
 			{"p", "freeze now"}, {"m '", "mark / jump to a mark"}, {"c", "compare with now"},
+			{"i", "list slowdowns"},
 			{"esc", "back to live"},
 		}},
 		{title: "Filter", now: m.tbl.v.filter != "", keys: [][2]string{

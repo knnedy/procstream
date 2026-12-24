@@ -7,18 +7,18 @@
 ╭│   l h          open / close group      p            freeze now             │╮
 ││   ⏎            open group or details   m '          mark / jump to a mark  ││
 ││   1-4          chart cpu/mem/net/disk  c            compare with now       ││
-││                                        esc          back to live           ││
-││  View                                                                      ││
-││   /            filter                 Filter                               ││
-││   s S          sort column / reverse   cpu>50       percent of one core    ││
-││   a            group by app or not     mem>1G       also K M G, <          ││
-││   t            tree                    user:root    pid:1,2 threads>100    ││
-││   w            select what's wrong     state:zombie name: cmd:             ││
-││   f            follow, pinned on top   svc:nginx    container:any          ││
-││                                        !term        negate a term          ││
-││  Act                                                                       ││
-││   space        tag                    Mouse                                ││
-││   x            kill                    click        select, open a chart   ││
+││                                        i            list slowdowns         ││
+││  View                                  esc          back to live           ││
+││   /            filter                                                      ││
+││   s S          sort column / reverse  Filter                               ││
+││   a            group by app or not     cpu>50       percent of one core    ││
+││   t            tree                    mem>1G       also K M G, <          ││
+││   w            select what's wrong     user:root    pid:1,2 threads>100    ││
+││   f            follow, pinned on top   state:zombie name: cmd:             ││
+││                                        svc:nginx    container:any          ││
+││  Act                                   !term        negate a term          ││
+││   space        tag                                                         ││
+││   x            kill                   Mouse                                ││
 ╰│  j k scroll for more                                                       │╯
  ╰────────────────────────────────────────────────────────────────────────────╯ 
   esc  close                                                            q  quit 

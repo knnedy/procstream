@@ -293,7 +293,7 @@ Border in `accent` (amber in rewind), titled `name · pid`.
   │                                                                          │
   │   STARTED   LASTED         WHAT  WORST       MAINLY                      │
   │ ▌ 14:26:14  1m18s  ● now   CPU   97%         cargo · 3.6 of 4 cores      │
-  │   14:21:40  42s            DISK  118 MiB/s   rsync · writing 96 MiB/s    │
+  │   14:21:40  42s            DISK  118 MiB/s   rsync · 96 MiB/s            │
   │   14:15:02  3m10s          MEM   93%         firefox · grew 900 MiB      │
   │   14:09:31  25s            CPU   88%         spread over many processes  │
   │   14:02:55  1m05s          HOT   94°C        chrome · 2.1 of 4 cores     │
@@ -304,13 +304,14 @@ Border in `accent` (amber in rewind), titled `name · pid`.
 
   - The rules are the what's wrong line's own, over its 10 s average, so both always agree: CPU
     from 75% until under 60%, memory from 90% (or swap from 50%), disk from 50 MiB/s, CPU from
-    90 °C. Runs of one kind under 10 s apart are one. Shorter bursts stay with `n` `N`. No battery.
+    90 °C. A lull under 10 s does not split one. Shorter bursts stay with `n` `N`. No battery.
   - Heat during a CPU slowdown is not a second row. A gap (suspend) ends a run.
   - WORST is the highest 10 s average. MAINLY is the app that used most over the whole run, not at
-    one instant; when no app stands out it says `spread over many processes`, and for disk on
-    Windows, or when most traffic is hidden, `not visible to this user`. It never guesses.
-  - Still going: `● now` in `time`. Started before the history kept: `before 13:58`.
-  - `enter` or a click rewinds to its worst moment plus 2 s, as `n` does, and selects the app.
+    one instant, and only if that was 30% of the whole; else `spread over many processes`. Memory
+    names who grew, or holds most, at the worst moment. Disk says `not visible by app`
+    when the system hides most of it (always on Windows and macOS). It never guesses.
+  - Still going: `● now` in `time`. Already going when the history starts: `earlier`, and `4m+`.
+  - `enter` or a click rewinds to the end of its worst 10 s and selects the app.
     `j` `k` choose, `esc` or `i` closes.
   - Read once when opened, so rows never move while choosing; nothing is computed while closed.
   - Empty: `nothing slowed this machine in the last 12 min`, with the history really kept so far.

@@ -81,6 +81,7 @@ func commands() []command {
 		{name: "freeze", key: "p", desc: "stop the list moving"},
 		{name: "live", desc: "back to live", run: func(m *Model, _ string) tea.Cmd { m.goLive(); return nil }},
 		{name: "spike", key: "n", desc: "jump to the next spike"},
+		{name: "slowdowns", key: "i", desc: "what slowed this machine, and when"},
 		{name: "compare", key: "c", desc: "compare the cursor with now"},
 		{name: "chart cpu", key: "1", desc: "big chart: CPU", run: chart(0)},
 		{name: "chart memory", key: "2", desc: "big chart: memory", run: chart(1)},
